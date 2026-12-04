@@ -10,6 +10,21 @@ with each version and release date before creating its tag.
 
 ## Releases
 
+### v0.2.0 — 2026-12-04
+
+- Add CodeSpec, a separately installable capability that turns ideas into
+  agreed specifications and small, testable work tickets, with saved
+  multi-session plans, tracker-independent drafts, approved batch publishing,
+  and a CodeWriter handoff.
+- Add confirmed OpenCode permission profiles (Cautious, Role-based, Custom) for
+  all four agents. The installer reads an optional confirmed preference record
+  in `INSTRUCTIONS.md`, previews exact rules, asks again for global scope, and
+  retains existing permissions on reinstall. `--yes` never grants broader
+  permissions.
+- Let CodeReview finish with no recommendations and allow CodeWriter to use
+  the question tool.
+- Add CodeSpec to the CodeFactory banner and extend offline checks.
+
 ### v0.1.1 — 2026-11-18
 
 - Fix CodeWriter's CodeBrief confirmation workflow: read scoped project
