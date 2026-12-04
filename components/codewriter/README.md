@@ -4,6 +4,11 @@
 
 # CodeWriter
 
+OpenCode installation offers confirmed Cautious, Role-based, or Custom
+[agent permissions](../../docs/agent-permissions.md), independently of
+CodeBrief. Exact agreed script grants do not approve arbitrary shell commands.
+`--yes` never approves broader grants.
+
 CodeWriter implements changes under the project's instructions. Its [SKILL.md](SKILL.md) defines readable code, efficient memory use, input and authorization safeguards, focused tests, and concise searchable docstrings.
 
 CodeWriter reads project and scoped instruction files directly. A valid CodeBrief marker or user confirmation is enough to follow the existing decisions; neither starts a new interview. An unmarked parent file does not override a marked project file, and a failed file check does not mean the marker is absent.

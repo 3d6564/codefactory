@@ -60,4 +60,5 @@ assert_file "$TEMP_DIR/selection/.codefactory/skills/codespec/SKILL.md"
 assert_file "$TEMP_DIR/selection/.codefactory/skills/codewriter/SKILL.md"
 [[ ! -e "$TEMP_DIR/selection/.codefactory/skills/codebrief" ]] || fail "unselected component installed"
 
+bash "$PROJECT_DIR/tests/test_permissions.sh"
 echo "Codefactory dispatcher checks passed."

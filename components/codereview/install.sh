@@ -185,11 +185,14 @@ write_composed_markdown() {
     local dest="$2"
     local tmp
     tmp="$(mktemp)"
-    {
+    if [[ "$AGENT" == opencode ]]; then
+        source "$SCRIPT_DIR/../opencode-permissions.sh"
+        opencode_compose codereview "$header" "$dest" "$PROMPT_SOURCE" "${TARGET_DIR:-$PWD}" "$MODE" "$ASSUME_YES" > "$tmp" || { rm -f "$tmp"; return 1; }
+    else {
         cat "$header"
         echo
         cat "$PROMPT_SOURCE"
-    } > "$tmp"
+    } > "$tmp"; fi
     if files_match "$tmp" "$dest"; then
         rm -f "$tmp"
         echo "Already up to date: $dest"

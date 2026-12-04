@@ -1,5 +1,9 @@
 # CodeSpec
 
+OpenCode installation offers confirmed Cautious, Role-based, or Custom
+[agent permissions](../../docs/agent-permissions.md). Planning-path grants do
+not approve remote ticket publication. `--yes` never approves broader grants.
+
 CodeSpec turns ideas into agreed specifications and small, testable work
 tickets. Use it for new projects or changes to existing projects. It plans
 work; CodeWriter implements it.

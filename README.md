@@ -15,6 +15,10 @@ CodeFactory provides four independently installable coding capabilities. Each ca
 
 ## Install
 
+OpenCode installers can preview and confirm permissions for all four agents.
+See [agent permissions](docs/agent-permissions.md) for project preferences,
+role choices, global scope, reinstall behavior, and approval limits.
+
 Specify a supported host (`opencode`, `claude`, `cursor`, `copilot`, `codex`, or `prompt`), the installation format, and the scope:
 
 ```bash
