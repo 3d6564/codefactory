@@ -4,11 +4,12 @@
 
 # CodeFactory
 
-CodeFactory provides three independently installable coding capabilities. Each can be installed as an agent or a standalone skill for any supported host. No CodeFactory runtime or model API is required.
+CodeFactory provides four independently installable coding capabilities. Each can be installed as an agent or a standalone skill for any supported host. No CodeFactory runtime or model API is required.
 
 | Component | Role | Documentation |
 | --- | --- | --- |
 | `codebrief` | Interview developers and write project-specific `INSTRUCTIONS.md`. | [CodeBrief](components/codebrief/README.md) |
+| `codespec` | Agree on specifications and small, testable work tickets. | [CodeSpec](components/codespec/README.md) |
 | `codewriter` | Implement, test, and document changes under project rules. | [CodeWriter](components/codewriter/README.md) |
 | `codereview` | Review one pull request or merge request by URL or number. | [CodeReview](components/codereview/README.md) |
 
@@ -20,6 +21,7 @@ Specify a supported host (`opencode`, `claude`, `cursor`, `copilot`, `codex`, or
 ./install.sh codewriter --agent opencode --global
 ./install.sh codewriter --agent claude --format skill --local /path/to/project
 ./install.sh codebrief --agent codex --format skill --global
+./install.sh codespec --agent opencode --format both --local .
 ./install.sh codereview --agent copilot --format skill --local .
 ./install.sh all --agent opencode --format both --local .
 ```
@@ -36,7 +38,12 @@ Select one component, a comma-separated set, or `all`. Component installers also
 
 ## Workflow
 
-Run CodeBrief to create project instructions, use CodeWriter to implement under those rules, then invoke CodeReview independently. Each component also works without the other two. CodeWriter recommends CodeBrief when the project's instructions lack its marker.
+Run CodeBrief to create project instructions. Use CodeSpec to agree on behavior,
+save a plan, and prepare work tickets. Use CodeWriter to implement under those
+rules, then invoke CodeReview independently. Each component also works on its
+own. CodeSpec offers CodeBrief when guidance is missing but lets the user
+continue with confirmed guidance and visible gaps. CodeWriter recommends
+CodeBrief when the project's instructions lack its marker.
 
 ## Verify
 
@@ -46,6 +53,8 @@ bash components/codebrief/tests/test_install.sh
 bash components/codewriter/tests/test_skill.sh
 bash components/codewriter/tests/test_install.sh
 bash components/codereview/tests/test_install.sh
+bash components/codespec/tests/test_skill.sh
+bash components/codespec/tests/test_install.sh
 ```
 
 Tests use temporary directories and do not modify the user's agent configuration.

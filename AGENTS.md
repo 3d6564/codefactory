@@ -3,7 +3,7 @@
 ## Purpose
 
 Codefactory packages focused, separately installable capabilities for coding
-agents. Current components are `codebrief`, `codewriter`, and `codereview`.
+agents. Current components are `codebrief`, `codespec`, `codewriter`, and `codereview`.
 
 ## Working Rules
 
@@ -29,6 +29,7 @@ agents. Current components are `codebrief`, `codewriter`, and `codereview`.
 ## Project Layout
 
 - `components/codebrief/`: project-instruction interview capability.
+- `components/codespec/`: specification and work-ticket planning capability.
 - `components/codewriter/`: standalone implementation skill and agent adapters.
 - `components/codereview/`: report-first pull-request review capability.
 - `INSTRUCTIONS.md`: shared repository working, safety, and reporting rules.
@@ -47,4 +48,6 @@ bash components/codebrief/tests/test_install.sh
 bash components/codewriter/tests/test_skill.sh
 bash components/codewriter/tests/test_install.sh
 bash components/codereview/tests/test_install.sh
+bash components/codespec/tests/test_skill.sh
+bash components/codespec/tests/test_install.sh
 ```

@@ -2,7 +2,7 @@
 set -euo pipefail
 BASE="$(cd "$(dirname "$0")" && pwd)"
 NAME="$1"; shift
-case "$NAME" in codebrief|codewriter|codereview) ;; *) exit 1 ;; esac
+case "$NAME" in codebrief|codespec|codewriter|codereview) ;; *) exit 1 ;; esac
 AGENT=""; FORMAT=agent; TARGET=global; DIR=""; YES=0
 while (($#)); do
  case "$1" in
@@ -88,10 +88,37 @@ writer_agent() {
 }
 agent() {
  if [[ "$NAME" == codewriter ]]; then writer_agent; return; fi
+ if [[ "$NAME" == codespec ]]; then spec_agent; return; fi
  local args=(--agent "$AGENT")
  if [[ "$TARGET" == global ]]; then args+=(--global); else args+=(--local "$DIR"); fi
  if ((YES)); then args+=(--yes); fi
  bash "$BASE/$NAME/install.sh" "${args[@]}"
+}
+# Use the existing host layouts while keeping CodeSpec's metadata in its component.
+spec_agent() {
+ local root tmp
+ case "$AGENT" in
+ opencode)
+  root="$DIR/.opencode"; [[ "$TARGET" == global ]] && root="$HOME/.config/opencode"
+  [[ ! -e "$root/agent/codespec.md" && ! -e "$root/command/codespec.md" ]] || { echo "Competing CodeSpec agent definition" >&2; return 1; }
+  compose "$BASE/codespec/packaging/opencode/agent-frontmatter.md" "$root/agents/codespec.md"
+  write "$BASE/codespec/packaging/opencode/command.md" "$root/commands/codespec.md" ;;
+ claude)
+  compose "$BASE/codespec/packaging/claude/agent-frontmatter.md" "$DIR/.claude/agents/codespec.md" ;;
+ copilot)
+  root="$DIR/.github"; [[ "$TARGET" == global ]] && root="$HOME/.copilot"
+  compose "$BASE/codespec/packaging/copilot/agent-frontmatter.md" "$root/agents/codespec.agent.md" ;;
+ codex)
+  tmp="$(mktemp)"
+  { cat "$BASE/codespec/packaging/codex/agent-frontmatter.toml"
+    cat "$SOURCE"; printf '\n%s\n' "'''"
+  } > "$tmp"
+  if write "$tmp" "$DIR/.codex/agents/codespec.toml"; then rm -f "$tmp"; else rm -f "$tmp"; return 1; fi ;;
+ cursor) skill ;;
+ prompt)
+  root="$DIR/.codefactory"; [[ "$TARGET" == global ]] && root="$HOME/.config/codefactory"
+  write "$SOURCE" "$root/codespec.md" ;;
+ esac
 }
 case "$FORMAT" in
  skill) skill ;;
