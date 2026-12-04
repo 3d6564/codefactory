@@ -50,6 +50,10 @@ project approval rules. Without tracker tools or permission, it saves
 ready-to-publish drafts. A partly failed publication records successes before
 any retry.
 
+Plan approval may also approve the exact publishing batch shown with it, where
+project rules permit. Stricter local approvals still apply; batch changes need
+new approval.
+
 ## Design references
 
 Matt Pocock's MIT-licensed
