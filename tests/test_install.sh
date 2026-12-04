@@ -15,6 +15,10 @@ assert_file "$PROJECT_DIR/components/codespec/install.sh"
 assert_contains "$PROJECT_DIR/README.md" 'pull request or merge request by URL or number'
 assert_contains "$PROJECT_DIR/install.sh" 'pull request or merge request by URL or number'
 assert_contains "$PROJECT_DIR/docs/art/codefactory.svg" '>CODEWRITER</text>'
+assert_contains "$PROJECT_DIR/docs/art/codefactory.svg" '>CODESPEC</text>'
+assert_contains "$PROJECT_DIR/docs/art/codefactory.svg" 'Codespec plans specifications and work tickets'
+assert_contains "$PROJECT_DIR/docs/art/codefactory.svg" 'BRIEF  /  SPEC  /  BUILD  /  REVIEW  /  IMPROVE'
+assert_contains "$PROJECT_DIR/README.md" 'CodeSpec plans specifications and work tickets'
 if grep -qF '>WRITE CODE</text>' "$PROJECT_DIR/docs/art/codefactory.svg"; then
     fail "main banner still has an unnamed writing stage"
 fi

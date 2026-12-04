@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/art/codefactory.svg" width="100%" alt="CodeBrief defines project rules, CodeWriter implements changes, and CodeReview checks the result.">
+  <img src="docs/art/codefactory.svg" width="100%" alt="CodeBrief defines project rules, CodeSpec plans specifications and work tickets, CodeWriter implements changes, and CodeReview checks the result.">
 </p>
 
 # CodeFactory
