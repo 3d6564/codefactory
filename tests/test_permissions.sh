@@ -123,6 +123,54 @@ for name in codebrief codespec codewriter codereview; do
     compose </dev/null
     absent "$TEMP/result" 'action: read, resource: "*.env", effect: ask'
 done
+# Permission boundaries include indentless YAML sequences, not only mappings.
+# Compare the complete header to a known output rather than requiring a parser.
+name=codewriter
+record
+compose <<< 'y'
+awk '/^permissions:/ {p=1} p && $0 == "---" {exit} p {print}' "$TEMP/result" > "$TEMP/new-rules"
+for layout in block inline indented legacy; do
+    case "$layout" in
+        block) prior=$'permissions:\n- action: edit\n  resource: "*"\n  effect: deny' ;;
+        inline) prior=$'permissions:\n- {action: edit, resource: "*", effect: deny}' ;;
+        indented) prior=$'permissions:\n  - action: edit\n    resource: "*"\n    effect: deny' ;;
+        legacy) prior=$'permission:\n  edit:\n    "*": deny' ;;
+    esac
+    { printf '%s\n' '---' 'model: test/keep' "$prior" 'temperature: 0.7' '---' 'Old prompt'; } > "$TEMP/installed"
+    compose <<< $'n\ny'
+    { printf '%s\n' '---' 'model: test/keep' 'temperature: 0.7'; cat "$TEMP/new-rules"; echo '---'; } > "$TEMP/expected-header"
+    awk '{print} NR > 1 && $0 == "---" {exit}' "$TEMP/result" > "$TEMP/actual-header"
+    cmp -s "$TEMP/expected-header" "$TEMP/actual-header" || fail "$layout permission replacement corrupted the header"
+    # The shared preview must include the whole old sequence, but no next key.
+    while IFS= read -r line; do contains "$TEMP/log" "$line"; done <<< "$prior"
+    absent "$TEMP/log" 'temperature: 0.7'
+    printf '%s\n' "$prior" > "$TEMP/expected-preview"
+    opencode_permission_block show "$TEMP/installed" > "$TEMP/actual-preview"
+    cmp -s "$TEMP/expected-preview" "$TEMP/actual-preview" || fail "$layout preview lost permission lines"
+    # Standalone installer must write the same complete, noncorrupt header.
+    mkdir -p "$TEMP/yaml-project/.opencode/agents"
+    cp "$TEMP/project/INSTRUCTIONS.md" "$TEMP/yaml-project/INSTRUCTIONS.md"
+    cp "$TEMP/installed" "$TEMP/yaml-project/.opencode/agents/codewriter.md"
+    printf 'n\ny\ny\n' | bash "$ROOT/components/codewriter/install.sh" --agent opencode \
+        --local "$TEMP/yaml-project" > "$TEMP/output" 2> "$TEMP/log"
+    awk '{print} NR > 1 && $0 == "---" {exit}' "$TEMP/yaml-project/.opencode/agents/codewriter.md" > "$TEMP/actual-header"
+    cmp -s "$TEMP/expected-header" "$TEMP/actual-header" || fail "$layout installer corrupted the header"
+done
+rm "$TEMP/installed"
+# Refuse ambiguous boundaries/anchors rather than editing an unsupported header.
+for prior in $'"permissions":\n- {action: edit, resource: "*", effect: deny}' \
+    $'permissions: &rules\n- {action: edit, resource: "*", effect: deny}\nother: *rules' \
+    $'permissions:\n  - {action: edit, resource: "*", effect: deny}\npermission:\n  edit: deny' \
+    $'permissions:\n\t- {action: edit, resource: "*", effect: deny}'; do
+    printf '%s\n' '---' 'model: test/keep' "$prior" 'temperature: 0.7' '---' 'Old prompt' > "$TEMP/installed"
+    if compose <<< $'n\ny'; then fail "unsupported YAML accepted"; fi
+    contains "$TEMP/log" 'Unsupported adapter YAML layout'
+    cp "$TEMP/installed" "$TEMP/yaml-project/.opencode/agents/codewriter.md"
+    if bash "$ROOT/components/codewriter/install.sh" --agent opencode --local "$TEMP/yaml-project" --yes \
+        > "$TEMP/output" 2> "$TEMP/log"; then fail "installer accepted unsupported YAML"; fi
+    cmp -s "$TEMP/installed" "$TEMP/yaml-project/.opencode/agents/codewriter.md" || fail "refusal changed the adapter"
+done
+rm "$TEMP/installed"
 # Exercise dispatcher and standalone installers, not only the composer.
 record
 mkdir -p "$TEMP/project/.opencode"

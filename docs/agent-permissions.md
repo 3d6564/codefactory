@@ -98,6 +98,16 @@ blocks. Other metadata and shared `opencode.json(c)` files are untouched.
 Invalid adapter headers and symlink adapter locations fail without replacing
 the adapter. Skills have no independent agent permission rules.
 
+The dependency-free header reader supports plain top-level metadata keys
+matching `[A-Za-z_][A-Za-z0-9_-]*`,
+indented permission lists, indentless permission lists (block or inline list
+items), and legacy indented permission mappings. Metadata following a list is
+preserved. Quoted/complex top-level keys, multiline top-level flow layouts,
+tab indentation, multiple permission blocks, and ampersands in permission
+blocks (including anchors and quoted ampersands) are refused before replacement,
+including unattended reinstalls.
+This is a conservative boundary reader, not a general YAML validator.
+
 Offline coverage is included in `bash tests/test_install.sh`.
 Official V2 references: <https://opencode.ai/docs/permissions> and
 <https://opencode.ai/docs/config>. Use `/reload` to force a watched config reload.

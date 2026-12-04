@@ -11,6 +11,34 @@ opencode_safe_check() {
     [[ "$1" =~ ^bash\ [a-zA-Z0-9_][a-zA-Z0-9_./-]*\.sh$ && "$1" != *..* ]]
 }
 
+# Select or remove one permission block in supported mapping-style frontmatter.
+# Plain top-level keys delimit blocks; indentless sequence items do not.
+# Reject ambiguous layouts before changing an adapter; this is not a YAML parser.
+opencode_permission_block() {
+    local mode="$1" file="$2"
+    awk -v mode="$mode" '
+        function refuse() {bad=1; exit 1}
+        $0 == "---" {if (started) exit; started=1; next}
+        /^[ ]*\t/ {refuse()}
+        /^[A-Za-z_][A-Za-z0-9_-]*[ ]*:/ {
+            key=$0
+            sub(/[ ]*:.*/, "", key)
+            permission=(key == "permission" || key == "permissions")
+            if (permission && ++blocks > 1) refuse()
+            have_key=1
+        }
+        /^[^ #]/ && !/^[A-Za-z_][A-Za-z0-9_-]*[ ]*:/ {
+            if (!/^-([ ]|$)/ || !have_key) refuse()
+        }
+        # Removing an anchor could leave aliases in unrelated metadata dangling.
+        # Reject even quoted ampersands rather than interpret YAML quoting.
+        permission && !/^[ ]*#/ && /&/ {refuse()}
+        mode == "show" && permission {print}
+        mode == "keep" && !permission {print}
+        END {if (bad) exit 1}
+    ' "$file"
+}
+
 # Compose an OpenCode adapter without changing host configuration files.
 # Arguments: name, packaged header, installed adapter, prompt, project, scope, yes.
 opencode_compose() {
@@ -27,8 +55,16 @@ opencode_compose() {
             echo "Invalid adapter header: $dest. Leave it unchanged and repair it first." >&2
             rm -f "$header" "$rules" "$prefs"; return 1;
         }
+    else
+        cat "$packaged" > "$header"
+    fi
+    if ! opencode_permission_block validate "$header"; then
+        echo "Unsupported adapter YAML layout: $dest. Leave it unchanged; use plain top-level keys and one permission block without ampersands or tab indentation." >&2
+        rm -f "$header" "$rules" "$prefs"; return 1
+    fi
+    if [[ -f "$dest" ]]; then
         echo "Current $name adapter permissions:" >&2
-        awk '/^permission[s]?:/ {p=1} p && /^[^ #]/ && !/^permission[s]?:/ {exit} p {print}' "$header" >&2
+        opencode_permission_block show "$header" >&2
         if [[ "$yes" == 1 ]]; then
             choice=retain
         else
@@ -36,9 +72,8 @@ opencode_compose() {
             [[ "$answer" == n || "$answer" == no ]] || choice=retain
         fi
     else
-        cat "$packaged" > "$header"
         echo "Current $name: no installed adapter; cautious packaged permissions:" >&2
-        awk '/^permission[s]?:/ {p=1} p && /^[^ #]/ && !/^permission[s]?:/ {exit} p {print}' "$header" >&2
+        opencode_permission_block show "$header" >&2
     fi
     if [[ "$choice" != retain && "$yes" != 1 ]]; then
         # This deliberately is not a shell, YAML, JSON, or prose parser.
@@ -143,7 +178,9 @@ opencode_compose() {
             printf '%s\n' '  - {action: external_directory, resource: "*", effect: ask}' >> "$rules"
         else
             # Cautious restores the packaged permission block, not other metadata.
-            awk '/^permission[s]?:/ {p=1} p && /^[^ #]/ && !/^permission[s]?:/ {exit} p {print}' "$packaged" > "$rules"
+            opencode_permission_block show "$packaged" > "$rules" || {
+                rm -f "$header" "$rules" "$prefs"; return 1;
+            }
         fi
         echo "Proposed exact $name permissions ($scope):" >&2
         cat "$rules" >&2
@@ -155,7 +192,9 @@ opencode_compose() {
             fi
             if [[ "$answer" == y || "$answer" == yes ]]; then
                 # Replace only top-level permission keys; preserve other metadata.
-                awk '/^permission[s]?:/ {skip=1; next} skip && /^[^ #]/ {skip=0} !skip && $0 != "---" {print}' "$header" > "$prefs"
+                opencode_permission_block keep "$header" > "$prefs" || {
+                    rm -f "$header" "$rules" "$prefs"; return 1;
+                }
                 { echo '---'; cat "$prefs"; cat "$rules"; echo '---'; } > "$header"
             fi
         fi
