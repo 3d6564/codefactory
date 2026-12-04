@@ -4,6 +4,11 @@
 
 # Codebrief
 
+OpenCode installation offers confirmed Cautious, Role-based, or Custom
+[agent permissions](../../docs/agent-permissions.md). CodeBrief can optionally
+capture project preferences after a preview; the installer also works without
+that record. `--yes` never approves broader grants.
+
 Codebrief is an interview assistant that learns how a developer wants a project
 handled, then writes those choices to `INSTRUCTIONS.md` and optional shared
 contribution guidance.

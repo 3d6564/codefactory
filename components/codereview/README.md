@@ -4,6 +4,11 @@
 
 # Codereview
 
+OpenCode installation offers confirmed Cautious, Role-based, or Custom
+[agent permissions](../../docs/agent-permissions.md). Review keeps product
+edits denied and remote posting subject to approval. `--yes` never approves
+broader grants.
+
 Codereview is Codefactory's report-first pull-request and merge-request
 reviewer.
 

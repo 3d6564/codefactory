@@ -57,7 +57,7 @@ for scope in local global; do
                 if [[ "$host" != codex ]]; then assert_prompt_copy "$agent"; fi
                 if [[ "$host" == opencode ]]; then
                     assert_file "$root/commands/codespec.md"
-                    assert_contains "$agent" 'edit: ask'
+                    assert_contains "$agent" 'action: "*", resource: "*", effect: ask'
                 elif [[ "$host" == codex ]]; then
                     assert_contains "$agent" 'sandbox_mode = "workspace-write"'
                     # The generated TOML adds one blank line and its closing delimiter.

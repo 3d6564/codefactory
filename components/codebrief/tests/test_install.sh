@@ -70,9 +70,9 @@ assert_contains "$PROJECT_DIR/prompt/codebrief.md" 'tags, or equivalent mechanis
 assert_contains "$PROJECT_DIR/prompt/codebrief.md" 'Include classification only when the'
 assert_contains "$PROJECT_DIR/prompt/codebrief.md" "provider's pull request or merge request"
 assert_contains "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md" "mode: primary"
-assert_contains "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md" '"*": deny'
-assert_contains "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md" '"*.env": deny'
-assert_contains "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md" "task: deny"
+assert_contains "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md" 'action: "*", resource: "*", effect: deny'
+assert_contains "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md" 'action: read, resource: "*.env", effect: deny'
+assert_contains "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md" 'action: question, resource: "*", effect: allow'
 assert_contains "$PROJECT_DIR/packaging/opencode/command.md" 'User focus or target: `$ARGUMENTS`'
 assert_contains "$PROJECT_DIR/docs/INTERVIEW_DESIGN.md" "collaboration and version control"
 assert_contains "$PROJECT_DIR/docs/INTERVIEW_DESIGN.md" "should explicitly"

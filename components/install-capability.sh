@@ -36,8 +36,13 @@ write() {
  install -m 0644 "$from" "$to"
 }
 compose() {
- local tmp; tmp="$(mktemp)"
- { cat "$1"; echo; cat "$SOURCE"; } > "$tmp"
+  local tmp; tmp="$(mktemp)"
+  if [[ "$AGENT" == opencode && "$2" == */agents/* ]]; then
+   source "$BASE/opencode-permissions.sh"
+   opencode_compose "$NAME" "$1" "$2" "$SOURCE" "$([[ "$TARGET" == local ]] && echo "$DIR" || pwd)" "$TARGET" "$YES" > "$tmp" || { rm -f "$tmp"; return 1; }
+  else
+   { cat "$1"; echo; cat "$SOURCE"; } > "$tmp"
+  fi
  if write "$tmp" "$2"; then rm -f "$tmp"; else rm -f "$tmp"; return 1; fi
 }
 skill() {

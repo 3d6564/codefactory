@@ -40,7 +40,7 @@ assert_contract 'no implicit implementation' 'Do not invoke other capabilities w
 assert_contains "$ROOT/README.md" 'to-spec/SKILL.md'
 assert_contains "$ROOT/README.md" 'to-tickets/SKILL.md'
 assert_contains "$ROOT/README.md" 'CodeSpec uses original text'
-assert_contains "$ROOT/packaging/opencode/agent-frontmatter.md" 'task: deny'
-assert_contains "$ROOT/packaging/opencode/agent-frontmatter.md" 'edit: ask'
+assert_contains "$ROOT/packaging/opencode/agent-frontmatter.md" 'action: subagent, resource: "*", effect: deny'
+assert_contains "$ROOT/packaging/opencode/agent-frontmatter.md" 'action: "*", resource: "*", effect: ask'
 assert_contains "$ROOT/packaging/opencode/command.md" 'Do not implement product changes.'
 echo "CodeSpec prompt checks passed."

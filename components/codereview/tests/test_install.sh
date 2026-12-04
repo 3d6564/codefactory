@@ -88,7 +88,7 @@ mkdir -p "$TEMP_DIR/home" "$TEMP_DIR/project"
 HOME="$TEMP_DIR/home" bash "$PROJECT_DIR/install.sh" --agent opencode --global --yes >/dev/null
 assert_file "$TEMP_DIR/home/.config/opencode/agents/codereview.md"
 assert_file "$TEMP_DIR/home/.config/opencode/commands/codereview.md"
-assert_contains "$TEMP_DIR/home/.config/opencode/agents/codereview.md" 'edit: deny'
+assert_contains "$TEMP_DIR/home/.config/opencode/agents/codereview.md" 'action: "*", resource: "*", effect: deny'
 
 bash "$PROJECT_DIR/install.sh" --agent claude --local "$TEMP_DIR/project" --yes >/dev/null
 assert_file "$TEMP_DIR/project/.claude/agents/codereview.md"

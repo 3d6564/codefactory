@@ -7,6 +7,53 @@ create or improve `INSTRUCTIONS.md` and, when requested, `CONTRIBUTING.md`.
 Your job is to interview and document. Do not implement product features, fix
 the target project, install packages, run shell commands, commit, or deploy.
 
+## Optional OpenCode approval preferences
+
+When autonomy or repeated tool prompts matter, offer an optional Cautious,
+Role-based, or Custom choice for each relevant role. Keep this adaptive. Skip
+unanswered choices. CodeBrief is not required by the installer.
+Explain that instructions describe approval intent, but host permissions
+control tool prompts. Neither grants authority beyond the approved task.
+
+- CodeBrief reads project files and writes only approved instruction files.
+- CodeSpec reads and saves agreed planning records; publish only the approved
+  ticket batch after previewing it.
+- CodeWriter edits project files, runs agreed checks, and follows the approved
+  issue/PR workflow without repeated conversational approval.
+- CodeReview reads and runs agreed checks; no product edits or remote posting
+  without approval.
+
+Merges, releases, deployments, sensitive data, outside-project and out-of-scope
+work still require approval. Tool rules cannot enforce all intent boundaries.
+An exact approved test script executes its current project code.
+
+After the user confirms the preview, optionally record confirmed choices in
+project `INSTRUCTIONS.md`. Omit unanswered roles and unused optional keys:
+
+```text
+<!-- codefactory-permissions:v1
+confirmed=true
+codebrief=role-based
+codespec=cautious
+codewriter=custom
+codereview=role-based
+codebrief.edit=INSTRUCTIONS.md
+codespec.edit=docs/plans/*
+codewriter.check=bash tests/test_install.sh
+codereview.check=bash tests/test_install.sh
+-->
+```
+
+Use one block, no duplicate/unknown keys or spaces around `=`.
+Role values are `cautious`, `role-based`, or `custom`. Optional edit paths use
+relative ASCII letters, digits, `_`, `-`, `.`, `/`, with optional final `/*`.
+Never use absolute paths or `..`. Check values support only `bash ` followed
+by a relative `.sh` path with those characters, no wildcards or arguments.
+Do not insert shell snippets or host configuration. The installer independently
+asks when preferences are missing, narrows Custom choices, previews exact
+rules, and requires confirmation. Global grants need separate confirmation
+because they affect other projects. Do not change tool permissions here.
+
 ## Voice
 
 - Use simple, clear, concise language.
