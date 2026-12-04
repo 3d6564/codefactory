@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1375 360" role="img" aria-labelledby="title desc">
   <title id="title">Codefactory</title>
-  <desc id="desc">Codebrief prepares project instructions, Codewriter implements changes under those rules, and Codereview inspects the work before improved code leaves the factory.</desc>
+  <desc id="desc">Codebrief prepares project instructions, Codespec plans specifications and work tickets, Codewriter implements changes under those rules, and Codereview inspects the work before improved code leaves the factory.</desc>
 
   <defs>
     <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
@@ -19,12 +19,12 @@
     </filter>
   </defs>
 
-  <rect width="1200" height="360" rx="24" fill="#0d1424"/>
-  <rect width="1200" height="360" rx="24" fill="url(#grid)" opacity=".55"/>
-  <path d="M0 286C172 233 304 330 469 280s294-40 402 3 214 42 329-13v90H0z" fill="#111d32"/>
+  <rect width="1375" height="360" rx="24" fill="#0d1424"/>
+  <rect width="1375" height="360" rx="24" fill="url(#grid)" opacity=".55"/>
+  <path d="M0 286C172 233 304 330 469 280s294-40 402 3 389 42 504-13v90H0z" fill="#111d32"/>
 
   <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-    <text x="64" y="81" fill="#75b8ff" font-size="16" font-weight="700" letter-spacing="4">BRIEF  /  BUILD  /  REVIEW  /  IMPROVE</text>
+    <text x="64" y="81" fill="#75b8ff" font-size="16" font-weight="700" letter-spacing="4">BRIEF  /  SPEC  /  BUILD  /  REVIEW  /  IMPROVE</text>
     <text x="60" y="146" fill="#f4f8ff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="64" font-weight="800" letter-spacing="-2">Codefactory</text>
     <text x="64" y="190" fill="#aebbd0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="20">A better way through the work.</text>
 
@@ -71,8 +71,8 @@
 
     <g transform="translate(575 229)">
       <rect width="134" height="106" rx="18" fill="#18253d" stroke="#6f82a3"/>
-      <path d="m45 36-15 17 15 17M89 36l15 17-15 17M76 29 58 77" fill="none" stroke="#75b8ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="67" y="94" text-anchor="middle" fill="#75b8ff" font-size="11" font-weight="700">CODEWRITER</text>
+      <path d="M38 26h58v52H38zM50 39h8m9 0h17M50 52h8m9 0h17M50 65h8m9 0h17" fill="none" stroke="#68d5c1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="67" y="94" text-anchor="middle" fill="#68d5c1" font-size="11" font-weight="700">CODESPEC</text>
     </g>
 
     <g fill="none" stroke="#75b8ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -81,6 +81,16 @@
 
     <g transform="translate(750 229)">
       <rect width="134" height="106" rx="18" fill="#18253d" stroke="#6f82a3"/>
+      <path d="m45 36-15 17 15 17M89 36l15 17-15 17M76 29 58 77" fill="none" stroke="#75b8ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="67" y="94" text-anchor="middle" fill="#75b8ff" font-size="11" font-weight="700">CODEWRITER</text>
+    </g>
+
+    <g fill="none" stroke="#75b8ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M884 282h30"/><path d="m906 274 9 8-9 8"/>
+    </g>
+
+    <g transform="translate(925 229)">
+      <rect width="134" height="106" rx="18" fill="#18253d" stroke="#6f82a3"/>
       <circle cx="57" cy="51" r="20" fill="none" stroke="#e87883" stroke-width="4"/>
       <path d="m72 66 16 16" stroke="#e87883" stroke-width="5" stroke-linecap="round"/>
       <path d="m96 39 7 7 13-16" fill="none" stroke="#68d5c1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -88,10 +98,10 @@
     </g>
 
     <g fill="none" stroke="#68d5c1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M884 282h30"/><path d="m906 274 9 8-9 8"/>
+      <path d="M1059 282h30"/><path d="m1081 274 9 8-9 8"/>
     </g>
 
-    <g transform="translate(925 229)" filter="url(#shadow)">
+    <g transform="translate(1100 229)" filter="url(#shadow)">
       <path d="M0 0h191l20 20v86H0z" fill="url(#product)"/>
       <path d="M191 0v20h20" fill="#68bfae"/>
       <circle cx="28" cy="43" r="9" fill="#318979"/>
@@ -101,7 +111,7 @@
       <text x="28" y="96" fill="#2f7065" font-size="8" font-weight="700" letter-spacing="1">REVIEWED OUTPUT</text>
     </g>
 
-    <path d="M46 342h1108" stroke="#52627d" stroke-width="4"/>
-    <path d="M64 342h1072" stroke="#75b8ff" stroke-width="2" stroke-dasharray="14 12"/>
+    <path d="M46 342h1283" stroke="#52627d" stroke-width="4"/>
+    <path d="M64 342h1247" stroke="#75b8ff" stroke-width="2" stroke-dasharray="14 12"/>
   </g>
 </svg>

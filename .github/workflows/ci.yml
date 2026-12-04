@@ -23,3 +23,7 @@ jobs:
         run: bash components/codewriter/tests/test_install.sh
       - name: Run Codereview installer tests
         run: bash components/codereview/tests/test_install.sh
+      - name: Run CodeSpec prompt checks
+        run: bash components/codespec/tests/test_skill.sh
+      - name: Run CodeSpec installer tests
+        run: bash components/codespec/tests/test_install.sh

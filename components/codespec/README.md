@@ -1,0 +1,77 @@
+# CodeSpec
+
+CodeSpec turns ideas into agreed specifications and small, testable work
+tickets. Use it for new projects or changes to existing projects. It plans
+work; CodeWriter implements it.
+
+## Install
+
+From the repository root:
+
+```bash
+bash install.sh codespec --agent opencode --format both --global
+bash components/codespec/install.sh --agent claude --format skill --local .
+```
+
+Supported hosts: `opencode`, `prompt`, `claude`, `cursor`, `copilot`, and `codex`.
+Choose `--format agent` (default), `skill`, or `both`. Cursor uses a skill for
+both formats. The prompt target saves portable text. No runtime, tracker SDK,
+model API, or other Codefactory component is required.
+
+OpenCode installs a `codespec` agent and `/codespec` command. Claude supports
+its agent and `/codespec` skill. Other hosts use their installed skill or
+custom agent. Standalone skills do not grant tool permissions.
+
+## Planning flow
+
+1. Read project guidance. Reuse CodeBrief output when confirmed by the marker
+   or the user. Otherwise offer CodeBrief or continue with confirmed guidance
+   and visible gaps.
+2. Ask a short set of questions about goals, behavior, constraints, and checks.
+3. Agree on the specification and split it into independently testable tickets.
+4. Preview drafts and any proposed remote changes. Save drafts or publish the
+   approved batch through available, authorized tools.
+5. Hand selected tickets and confirmed context to CodeWriter without starting
+   implementation.
+
+CodeSpec recognizes `<!-- codebrief -->` only as a standalone comment on the
+first nonblank line after the top-level title in an applicable
+`INSTRUCTIONS.md`, or accepts the user's confirmation.
+
+The project chooses where to save plans, decisions, open questions, and ticket
+drafts. On resume, CodeSpec checks relevant code, instruction, and ticket
+changes and asks about conflicts. Chat-only plans need an export for another
+session.
+
+Tickets describe behavior and verification, not internal code recipes.
+Dependencies and unanswered questions stay visible. Board organization is
+optional. CodeSpec does not require GitHub, invent tracker fields, or bypass
+project approval rules. Without tracker tools or permission, it saves
+ready-to-publish drafts. A partly failed publication records successes before
+any retry.
+
+Plan approval may also approve the exact publishing batch shown with it, where
+project rules permit. Stricter local approvals still apply; batch changes need
+new approval.
+
+## Design references
+
+Matt Pocock's MIT-licensed
+[to-spec](https://github.com/mattpocock/skills/blob/main/skills/engineering/to-spec/SKILL.md)
+and
+[to-tickets](https://github.com/mattpocock/skills/blob/main/skills/engineering/to-tickets/SKILL.md)
+informed the separation of specifications and ticket breakdowns, deliverable
+slices, explicit blockers, and approval of the breakdown.
+See the reference [license](https://github.com/mattpocock/skills/blob/main/LICENSE).
+CodeSpec uses original text and combines a short interview with saved
+multi-session planning.
+
+## Verify
+
+```bash
+bash components/codespec/tests/test_skill.sh
+bash components/codespec/tests/test_install.sh
+```
+
+These offline checks cover prompt contracts and installer output. They do not
+prove that a model will follow every instruction or test live tracker access.

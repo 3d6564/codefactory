@@ -1,0 +1,4 @@
+name = "codespec"
+description = "Plan specifications and testable work tickets."
+sandbox_mode = "workspace-write"
+developer_instructions = '''

@@ -6,7 +6,8 @@ usage() {
   cat <<'EOF'
 Usage: ./install.sh <component|all|component,component> --agent NAME [--format skill|agent|both] [--global|--local DIR] [--yes]
 
-Components: codebrief, codewriter, codereview
+Components: codebrief, codespec, codewriter, codereview
+  codespec: plan a specification and testable work tickets
   codereview: review one pull request or merge request by URL or number
 Formats: agent (default), skill, both
 Agents: opencode, prompt, claude, cursor, copilot, codex
@@ -21,12 +22,12 @@ EOF
 if (($# == 0)); then usage >&2; exit 1; fi
 case "$1" in --help|-h) usage; exit 0 ;; esac
 selection="$1"; shift
-if [[ "$selection" == all ]]; then selection="codebrief,codewriter,codereview"; fi
+if [[ "$selection" == all ]]; then selection="codebrief,codespec,codewriter,codereview"; fi
 IFS=',' read -r -a components <<< "$selection"
 [[ "${#components[@]}" -gt 0 ]] || { usage >&2; exit 1; }
 declare -A seen=()
 for component in "${components[@]}"; do
-  case "$component" in codebrief|codewriter|codereview) ;; *) echo "Unknown component: $component" >&2; exit 1 ;; esac
+  case "$component" in codebrief|codespec|codewriter|codereview) ;; *) echo "Unknown component: $component" >&2; exit 1 ;; esac
   [[ -z "${seen[$component]:-}" ]] || { echo "Duplicate component: $component" >&2; exit 1; }
   seen["$component"]=1
 done

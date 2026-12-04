@@ -5,9 +5,9 @@
 ## Project
 
 Codefactory packages focused, separately installable coding-agent capabilities.
-Current components are `codebrief`, `codewriter`, and `codereview`.
+Current components are `codebrief`, `codespec`, `codewriter`, and `codereview`.
 
-Keep all three components independently installable. Do not add another
+Keep all four components independently installable. Do not add another
 component without approval. Do not add a new agent install target beyond
 `opencode`, `prompt`, `claude`, `cursor`, `copilot`, and `codex` without
 approval. Do not add an application runtime or model API dependency without
@@ -28,6 +28,7 @@ Treat these as the named sources:
 
 - root `AGENTS.md`, `INSTRUCTIONS.md`, and `CONTRIBUTING.md`
 - `components/codebrief/AGENTS.md`, `components/codewriter/AGENTS.md`, and `components/codereview/AGENTS.md`
+- `components/codespec/AGENTS.md`
 - each component's prompt or `SKILL.md` source
 - each component `packaging/` directory
 - root `install.sh`, `components/install-capability.sh`, and each component `install.sh`
@@ -127,6 +128,8 @@ bash components/codebrief/tests/test_install.sh
 bash components/codewriter/tests/test_skill.sh
 bash components/codewriter/tests/test_install.sh
 bash components/codereview/tests/test_install.sh
+bash components/codespec/tests/test_skill.sh
+bash components/codespec/tests/test_install.sh
 ```
 
 GitHub Actions runs the same commands on pull requests and on `main`.

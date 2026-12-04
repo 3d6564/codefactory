@@ -48,6 +48,8 @@ bash components/codebrief/tests/test_install.sh
 bash components/codewriter/tests/test_skill.sh
 bash components/codewriter/tests/test_install.sh
 bash components/codereview/tests/test_install.sh
+bash components/codespec/tests/test_skill.sh
+bash components/codespec/tests/test_install.sh
 ```
 
 The tests use temporary directories and do not change the user's agent config.
