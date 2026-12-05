@@ -29,6 +29,24 @@ loaded_rule_line() {
     ' "$loaded_file"
 }
 loaded_rule() { [[ -n "$(loaded_rule_line "$@")" ]]; }
+loaded_broad_allow_after() {
+    local boundary="$1" loaded_file="${LOADED_CODESPEC:-$TEMP/loaded-codespec.json}"
+    awk -v boundary="$boundary" '
+        BEGIN {FS="\""}
+        /"action":/ {
+            rule_line=NR
+            action=$4
+            if (getline <= 0) next
+            resource=$4
+            if (getline <= 0) next
+            effect=$4
+            if (rule_line > boundary && action == "*" && resource == "*" && effect == "allow") {
+                found=1
+            }
+        }
+        END {exit !found}
+    ' "$loaded_file"
+}
 inspect_codespec_profile() {
     local source="$1" name="$2" project="$TEMP/$2-project" home="$TEMP/$2-home"
     local agent_output="$TEMP/$2-agents.json"
@@ -228,14 +246,27 @@ if opencode_codespec_policy_safe "$TEMP/tampered-codespec"; then
     fail "mismatched CodeSpec planning-path marker was trusted"
 fi
 
-# Malformed action names and permission values must not pass as safe profiles.
+# Malformed values, missing catch-all rules, and unsafe rule ordering must not
+# pass as safe saved profiles.
 write_codespec_profile() {
-    local edit_rule="$1"
-    cat > "$TEMP/installed" <<EOF
+    local edit_rule="$1" layout="${2:-first}"
+    {
+        cat <<EOF
 ---
 model: test/preserve
 permissions:
-  - {action: "*", resource: "*", effect: ask}
+EOF
+        if [[ "$layout" == first || "$layout" == broad-allow-late ]]; then
+            echo '  - {action: "*", resource: "*", effect: ask}'
+        fi
+        if [[ "$layout" == minimal ]]; then
+            cat <<'EOF'
+  - {action: edit, resource: "*", effect: deny}
+  - {action: shell, resource: "*", effect: deny}
+  - {action: subagent, resource: "*", effect: deny}
+EOF
+        else
+            cat <<EOF
   - {action: question, resource: "*", effect: allow}
   - {action: read, resource: "*", effect: allow}
   # codefactory-codespec-planning-path: docs/plans/*
@@ -243,9 +274,29 @@ permissions:
   - {action: edit, resource: "docs/plans/*", effect: allow}
   - {action: shell, resource: "*", effect: deny}
   - {action: subagent, resource: "*", effect: deny}
+EOF
+        fi
+        case "$layout" in
+            late) echo '  - {action: "*", resource: "*", effect: ask}' ;;
+            broad-allow-late) echo '  - {action: "*", resource: "*", effect: allow}' ;;
+        esac
+        cat <<'EOF'
 ---
 Old CodeSpec prompt
 EOF
+    } > "$TEMP/installed"
+}
+assert_unattended_codespec_refused() {
+    local reason="$1"
+    cp "$TEMP/installed" "$TEMP/unsafe-codespec"
+    if opencode_codespec_policy_safe "$TEMP/installed"; then
+        fail "unsafe CodeSpec permissions were treated as safe: $reason"
+    fi
+    if yes=1 compose </dev/null; then
+        fail "--yes accepted unsafe CodeSpec permissions: $reason"
+    fi
+    cmp -s "$TEMP/installed" "$TEMP/unsafe-codespec" \
+        || fail "--yes changed unsafe CodeSpec adapter: $reason"
 }
 for malformed in \
     'action: ed it, resource: "*", effect: deny' \
@@ -255,16 +306,16 @@ for malformed in \
     'action: edit, resource: "*", effect: den y' \
     'action: "edit, resource: "*", effect: deny'; do
     write_codespec_profile "$malformed"
-    cp "$TEMP/installed" "$TEMP/malformed-codespec"
-    if opencode_codespec_policy_safe "$TEMP/installed"; then
-        fail "malformed CodeSpec permission was treated as safe: $malformed"
-    fi
-    if yes=1 compose </dev/null; then
-        fail "--yes accepted malformed CodeSpec permission: $malformed"
-    fi
-    cmp -s "$TEMP/installed" "$TEMP/malformed-codespec" \
-        || fail "--yes changed malformed CodeSpec adapter: $malformed"
+    assert_unattended_codespec_refused "$malformed"
 done
+write_codespec_profile 'action: edit, resource: "*", effect: deny' missing
+assert_unattended_codespec_refused 'missing catch-all ask'
+write_codespec_profile 'action: edit, resource: "*", effect: deny' late
+assert_unattended_codespec_refused 'catch-all ask follows specific rules'
+write_codespec_profile 'action: edit, resource: "*", effect: deny' broad-allow-late
+assert_unattended_codespec_refused 'broad allow follows catch-all ask'
+write_codespec_profile '' minimal
+assert_unattended_codespec_refused 'minimal profile has only narrow denies'
 
 # Confirm that only surrounding syntax whitespace is trimmed.
 write_codespec_profile 'action:   edit   , resource:   "*"   , effect:   deny  '
@@ -276,6 +327,16 @@ cmp -s "$TEMP/installed" "$TEMP/spaced-codespec" \
 
 # Inspect rules OpenCode loads, without starting a model session.
 if command -v opencode >/dev/null 2>&1; then
+    write_codespec_profile '' minimal
+    inspect_codespec_profile "$TEMP/installed" missing-catchall
+    loaded_rule '*' '*' allow || fail "OpenCode did not load the default broad allow"
+    if loaded_rule '*' '*' ask; then
+        fail "OpenCode loaded a catch-all ask for the minimal profile"
+    fi
+    loaded_rule edit '*' deny || fail "OpenCode did not load minimal profile's edit deny"
+    loaded_rule shell '*' deny || fail "OpenCode did not load minimal profile's shell deny"
+    loaded_rule subagent '*' deny || fail "OpenCode did not load minimal profile's subagent deny"
+
     write_codespec_profile 'action: ed it, resource: "*", effect: deny'
     inspect_codespec_profile "$TEMP/installed" malformed
     loaded_rule '*' '*' ask || fail "OpenCode did not load the broad CodeSpec ask rule"
@@ -291,10 +352,15 @@ if command -v opencode >/dev/null 2>&1; then
     loaded_rule subagent '*' deny || fail "OpenCode did not load CodeSpec's subagent deny"
     base_allow_line="$(loaded_rule_line '*' '*' allow)"
     agent_ask_line="$(loaded_rule_line '*' '*' ask)"
+    question_allow_line="$(loaded_rule_line question '*' allow)"
     edit_deny_line="$(loaded_rule_line edit '*' deny)"
     plan_allow_line="$(loaded_rule_line edit 'docs/plans/*' allow)"
-    ((base_allow_line < agent_ask_line && agent_ask_line < edit_deny_line && edit_deny_line < plan_allow_line)) \
+    ((base_allow_line < agent_ask_line && agent_ask_line < question_allow_line \
+        && question_allow_line < edit_deny_line && edit_deny_line < plan_allow_line)) \
         || fail "OpenCode loaded CodeSpec rules in an unsafe order"
+    if loaded_broad_allow_after "$agent_ask_line"; then
+        fail "OpenCode loaded a broad allow after CodeSpec's catch-all ask"
+    fi
     if loaded_rule shell '*' allow || loaded_rule shell '*' ask; then
         fail "OpenCode loaded a shell exception for CodeSpec"
     fi

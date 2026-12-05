@@ -47,11 +47,12 @@ opencode_permission_block() {
     ' "$file"
 }
 
-# Recognize only CodeSpec profiles that keep every product edit and shell call
-# denied, with at most one explicit planning-record path exception.
+# Recognize only CodeSpec profiles whose first rule asks for unmatched actions,
+# which deny product edits and shell calls, with at most one planning exception.
 opencode_codespec_policy_safe() {
     local file="$1" block line rule action resource effect action_quoted
     local edit_denied=0 edit_allow=0 shell_denied=0 subagent_denied=0 planning_path=""
+    local permission_rules=0 catch_all_ask=0
     local LC_ALL=C
 
     block="$(opencode_permission_block show "$file")" || return 1
@@ -65,6 +66,7 @@ opencode_codespec_policy_safe() {
             continue
         fi
         [[ "$line" == '  - {action: '* && "$line" == *'}' ]] || return 1
+        ((permission_rules+=1))
         rule="${line#'  - {action: '}"
         rule="${rule%\}}"
         IFS=',' read -r action resource effect <<< "$rule"
@@ -89,7 +91,9 @@ opencode_codespec_policy_safe() {
 
         case "$action" in
             '*')
-                [[ "$action_quoted" == 1 && "$resource" == '*' && "$effect" == ask ]] || return 1
+                [[ "$permission_rules" == 1 && "$catch_all_ask" == 0 \
+                    && "$action_quoted" == 1 && "$resource" == '*' && "$effect" == ask ]] || return 1
+                catch_all_ask=1
                 (( ! edit_denied && ! shell_denied && ! subagent_denied )) || return 1 ;;
             edit)
                 if [[ "$resource" == '*' && "$effect" == deny ]]; then
@@ -115,7 +119,7 @@ opencode_codespec_policy_safe() {
         esac
     done <<< "$block"
 
-    (( edit_denied && shell_denied && subagent_denied )) || return 1
+    (( catch_all_ask && edit_denied && shell_denied && subagent_denied )) || return 1
     if ((edit_allow)); then
         [[ "$planning_path" != "" ]]
     else

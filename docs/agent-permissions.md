@@ -111,6 +111,10 @@ confirmed. Existing CodeSpec profiles that do not meet the planning-only rules
 require an explicit migration. Confirmed changes replace only top-level
 `permission`/`permissions` blocks. Other metadata and shared `opencode.json(c)`
 files are untouched.
+To retain a CodeSpec profile, its first permission rule must ask for every
+action and resource. Later role-specific rules can grant bounded actions or
+deny edits, shell, and subagent calls. This catch-all ask prevents unmatched
+tools from inheriting OpenCode's broad default; a later broad allow is refused.
 Invalid adapter headers and symlink adapter locations fail without replacing
 the adapter. Skills have no independent agent permission rules.
 
