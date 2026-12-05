@@ -63,9 +63,9 @@ not shared host configuration. This avoids adapter rules overriding a separate
 permission configuration. Last matching rule wins.
 
 - **Cautious:** packaged permissions. Reads/searches are allowed with sensitive
-  read exclusions. Edits ask except CodeReview, which denies them. CodeBrief
-  denies shell; other roles ask. External paths ask. CodeSpec denies shell,
-  subagent calls, and edits.
+  read exclusions. CodeBrief and CodeWriter ask before edits; CodeSpec and
+  CodeReview deny edits. CodeBrief and CodeSpec deny shell calls; CodeWriter
+  and CodeReview ask. CodeSpec also denies subagent calls. External paths ask.
 - **Role-based:** all actions ask initially; questions, reads, glob, and grep
   allow. CodeBrief allows edits only at the confirmed instruction path.
   CodeSpec denies edits except at the confirmed planning-record path, and denies
