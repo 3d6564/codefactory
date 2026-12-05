@@ -3,6 +3,11 @@
 OpenCode installation offers confirmed Cautious, Role-based, or Custom
 [agent permissions](../../docs/agent-permissions.md). Planning-path grants do
 not approve remote ticket publication. `--yes` never approves broader grants.
+For OpenCode plan files, choose Role-based or Custom and approve one relative
+planning-record path. A fresh `--yes` install uses Cautious, which denies all
+edits. Existing profiles without verified planning-only rules need an
+interactive migration; `--yes` leaves them unchanged. Other hosts and skills
+use prompt rules only.
 
 CodeSpec turns ideas into agreed specifications and small, testable work
 tickets. Use it for new projects or changes to existing projects. It plans

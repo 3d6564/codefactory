@@ -58,6 +58,9 @@ for scope in local global; do
                 if [[ "$host" == opencode ]]; then
                     assert_file "$root/commands/codespec.md"
                     assert_contains "$agent" 'action: "*", resource: "*", effect: ask'
+                    assert_contains "$agent" 'action: edit, resource: "*", effect: deny'
+                    assert_contains "$agent" 'action: shell, resource: "*", effect: deny'
+                    assert_contains "$agent" 'action: subagent, resource: "*", effect: deny'
                 elif [[ "$host" == codex ]]; then
                     assert_contains "$agent" 'sandbox_mode = "workspace-write"'
                     # The generated TOML adds one blank line and its closing delimiter.
@@ -86,6 +89,30 @@ if printf 'n\n' | bash "$ROOT/install.sh" --agent opencode --local "$TEMP_DIR/re
 fi
 assert_contains "$TEMP_DIR/refusal/.opencode/agents/codespec.md" 'existing user text'
 [[ ! -e "$TEMP_DIR/refusal/.opencode/commands/codespec.md" ]] || fail "decline wrote command"
+
+mkdir -p "$TEMP_DIR/codespec-migration/.opencode/agents"
+cat > "$TEMP_DIR/codespec-migration/.opencode/agents/codespec.md" <<'EOF'
+---
+model: test/preserve
+permissions:
+  - {action: "*", resource: "*", effect: ask}
+  - {action: edit, resource: "docs/plans/*", effect: allow}
+  - {action: shell, resource: "*", effect: ask}
+---
+Old CodeSpec prompt
+EOF
+cp "$TEMP_DIR/codespec-migration/.opencode/agents/codespec.md" "$TEMP_DIR/old-codespec"
+if bash "$ROOT/install.sh" --agent opencode --local "$TEMP_DIR/codespec-migration" --yes \
+    > "$TEMP_DIR/output" 2> "$TEMP_DIR/error"; then
+    fail "unattended unsafe CodeSpec reinstall succeeded"
+fi
+cmp -s "$TEMP_DIR/old-codespec" "$TEMP_DIR/codespec-migration/.opencode/agents/codespec.md" \
+    || fail "--yes changed the saved CodeSpec adapter"
+printf 'y\nCautious\ny\ny\n' | bash "$ROOT/install.sh" --agent opencode \
+    --local "$TEMP_DIR/codespec-migration" > "$TEMP_DIR/output" 2> "$TEMP_DIR/error"
+assert_contains "$TEMP_DIR/codespec-migration/.opencode/agents/codespec.md" 'model: test/preserve'
+assert_contains "$TEMP_DIR/codespec-migration/.opencode/agents/codespec.md" 'action: edit, resource: "*", effect: deny'
+assert_contains "$TEMP_DIR/codespec-migration/.opencode/agents/codespec.md" 'action: shell, resource: "*", effect: deny'
 
 mkdir -p "$TEMP_DIR/conflict/.opencode/agent"
 printf 'other agent\n' > "$TEMP_DIR/conflict/.opencode/agent/codespec.md"

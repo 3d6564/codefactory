@@ -39,11 +39,75 @@ opencode_permission_block() {
     ' "$file"
 }
 
+# Recognize only CodeSpec profiles that keep every product edit and shell call
+# denied, with at most one explicit planning-record path exception.
+opencode_codespec_policy_safe() {
+    local file="$1" block line rule action resource effect
+    local edit_denied=0 edit_allow=0 shell_denied=0 subagent_denied=0 planning_path=""
+
+    block="$(opencode_permission_block show "$file")" || return 1
+    while IFS= read -r line; do
+        [[ "$line" == permissions: ]] && continue
+        [[ -z "$line" ]] && continue
+        if [[ "$line" == '  # codefactory-codespec-planning-path: '* ]]; then
+            (( edit_allow == 0 )) || return 1
+            planning_path="${line#'  # codefactory-codespec-planning-path: '}"
+            opencode_safe_path "$planning_path" || return 1
+            continue
+        fi
+        [[ "$line" == '  - {action: '* && "$line" == *'}' ]] || return 1
+        rule="${line#'  - {action: '}"
+        rule="${rule%\}}"
+        IFS=',' read -r action resource effect <<< "$rule"
+        action="${action// /}"
+        action="${action#\"}"
+        action="${action%\"}"
+        resource="${resource# resource: \"}"
+        resource="${resource%\"}"
+        effect="${effect# effect: }"
+        [[ "$resource" != *'"'* && "$effect" =~ ^(allow|deny|ask)$ ]] || return 1
+
+        case "$action" in
+            '*')
+                [[ "$resource" == '*' && "$effect" == ask ]] || return 1
+                (( ! edit_denied && ! shell_denied && ! subagent_denied )) || return 1 ;;
+            edit)
+                if [[ "$resource" == '*' && "$effect" == deny ]]; then
+                    edit_denied=1
+                elif [[ "$effect" == allow ]]; then
+                    (( edit_denied && edit_allow == 0 )) || return 1
+                    opencode_safe_path "$resource" || return 1
+                    [[ "$planning_path" == "$resource" ]] || return 1
+                    edit_allow=1
+                elif [[ "$effect" != deny ]]; then
+                    return 1
+                fi ;;
+            shell)
+                [[ "$resource" == '*' && "$effect" == deny ]] || return 1
+                shell_denied=1 ;;
+            subagent)
+                [[ "$resource" == '*' && "$effect" == deny ]] || return 1
+                subagent_denied=1 ;;
+            question|read|glob|grep|external_directory)
+                ;;
+            *)
+                return 1 ;;
+        esac
+    done <<< "$block"
+
+    (( edit_denied && shell_denied && subagent_denied )) || return 1
+    if ((edit_allow)); then
+        [[ "$planning_path" != "" ]]
+    else
+        [[ "$planning_path" == "" ]]
+    fi
+}
+
 # Compose an OpenCode adapter without changing host configuration files.
 # Arguments: name, packaged header, installed adapter, prompt, project, scope, yes.
 opencode_compose() {
     local name="$1" packaged="$2" dest="$3" prompt="$4" project="$5" scope="$6" yes="$7" LC_ALL=C
-    local header rules prefs choice="" answer="" line key value inside=0 seen=0 invalid=0
+    local header rules prefs choice="" answer="" line key value inside=0 seen=0 invalid=0 migration_required=0
     local -A values=()
     if [[ -L "$dest" || -L "$(dirname "$dest")" || -L "$(dirname "$(dirname "$dest")")" ]]; then
         echo "Symlink adapter location refused: $dest" >&2; return 1
@@ -65,9 +129,21 @@ opencode_compose() {
     if [[ -f "$dest" ]]; then
         echo "Current $name adapter permissions:" >&2
         opencode_permission_block show "$header" >&2
-        if [[ "$yes" == 1 ]]; then
+        if [[ "$name" == codespec ]] && ! opencode_codespec_policy_safe "$header"; then
+            if [[ "$yes" == 1 ]]; then
+                echo "CodeSpec permissions are not verified as planning-only. Rerun without --yes to review and approve a permission migration; the adapter was not changed." >&2
+                rm -f "$header" "$rules" "$prefs"; return 1
+            fi
+            echo "This saved CodeSpec profile does not enforce the planning-only boundary." >&2
+            read -rp "Replace it with planning-only permissions? [y/N] " answer || answer=""
+            if [[ "$answer" != y && "$answer" != yes ]]; then
+                echo "CodeSpec permission migration was not approved; the adapter was not changed." >&2
+                rm -f "$header" "$rules" "$prefs"; return 1
+            fi
+            migration_required=1
+        elif [[ "$yes" == 1 ]]; then
             choice=retain
-        else
+        elif [[ "$name" != codespec || "$migration_required" == 0 ]]; then
             read -rp "Retain $name permissions? [Y/n] " answer || answer=""
             [[ "$answer" == n || "$answer" == no ]] || choice=retain
         fi
@@ -134,7 +210,7 @@ opencode_compose() {
             fi
             value=""
             case "$name" in
-                codebrief|codespec)
+                codebrief)
                     value="${values[$name.edit]:-}"
                     if [[ -z "$value" ]]; then
                         read -rp "Approved instruction/planning path (relative, optional trailing /*; blank keeps edit approval): " value || value=""
@@ -142,6 +218,21 @@ opencode_compose() {
                     if [[ -n "$value" ]] && ! opencode_safe_path "$value"; then
                         echo "Invalid path; edits still require approval." >&2; value=""
                     fi ;;
+                codespec)
+                    value="${values[codespec.edit]:-}"
+                    if [[ -z "$value" ]]; then
+                        read -rp "Approved planning-record path (relative, optional trailing /*; blank denies all edits): " value || value=""
+                    fi
+                    if [[ -n "$value" ]] && ! opencode_safe_path "$value"; then
+                        echo "Invalid path; CodeSpec edits remain denied." >&2; value=""
+                    fi
+                    if [[ -n "$value" ]]; then
+                        printf '  # codefactory-codespec-planning-path: %s\n' "$value" >> "$rules"
+                    fi
+                    printf '%s\n' \
+                        '  - {action: edit, resource: "*", effect: deny}' \
+                        '  - {action: subagent, resource: "*", effect: deny}' \
+                        '  - {action: shell, resource: "*", effect: deny}' >> "$rules" ;;
                 codewriter)
                     if [[ "$choice" == role-based ]]; then value="*"
                     else
@@ -167,7 +258,11 @@ opencode_compose() {
             for key in read edit; do
                 [[ "$key" != edit || "$name" != codereview ]] || continue
                 for value in '*.env' '*.env.*' '*.pem' '*.key' '*id_rsa' '*id_ed25519' '.git/*'; do
-                    printf '  - {action: %s, resource: "%s", effect: ask}\n' "$key" "$value" >> "$rules"
+                    if [[ "$name" == codespec && "$key" == edit ]]; then
+                        printf '  - {action: %s, resource: "%s", effect: deny}\n' "$key" "$value" >> "$rules"
+                    else
+                        printf '  - {action: %s, resource: "%s", effect: ask}\n' "$key" "$value" >> "$rules"
+                    fi
                 done
             done
             if [[ "$name" == codewriter ]]; then
@@ -184,7 +279,11 @@ opencode_compose() {
         fi
         echo "Proposed exact $name permissions ($scope):" >&2
         cat "$rules" >&2
-        echo "Approval rules still apply. Shell checks run project code; inspect it first. Tool rules cannot enforce intent, approved batches, or distinguish every sensitive path." >&2
+        if [[ "$name" == codespec ]]; then
+            echo "CodeSpec shell and subagent calls are denied. Direct edits are denied except the selected planning path. Other hosts and skill installs do not enforce these OpenCode rules." >&2
+        else
+            echo "Approval rules still apply. Shell checks run project code; inspect it first. Tool rules cannot enforce intent, approved batches, or distinguish every sensitive path." >&2
+        fi
         read -rp "Apply these exact $name permissions? [y/N] " answer || answer=""
         if [[ "$answer" == y || "$answer" == yes ]]; then
             if [[ "$scope" == global ]]; then
@@ -196,7 +295,13 @@ opencode_compose() {
                     rm -f "$header" "$rules" "$prefs"; return 1;
                 }
                 { echo '---'; cat "$prefs"; cat "$rules"; echo '---'; } > "$header"
+            elif ((migration_required)); then
+                echo "CodeSpec permission migration was not approved; the adapter was not changed." >&2
+                rm -f "$header" "$rules" "$prefs"; return 1
             fi
+        elif ((migration_required)); then
+            echo "CodeSpec permission migration was not approved; the adapter was not changed." >&2
+            rm -f "$header" "$rules" "$prefs"; return 1
         fi
     fi
     { cat "$header"; echo; cat "$prompt"; }

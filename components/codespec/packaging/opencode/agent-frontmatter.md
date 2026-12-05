@@ -16,5 +16,7 @@ permissions:
   - {action: glob, resource: "*", effect: allow}
   - {action: grep, resource: "*", effect: allow}
   - {action: subagent, resource: "*", effect: deny}
+  - {action: edit, resource: "*", effect: deny}
+  - {action: shell, resource: "*", effect: deny}
   - {action: external_directory, resource: "*", effect: ask}
 ---
