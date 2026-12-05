@@ -11,6 +11,7 @@ codespec_safe() {
     opencode_codespec_policy_safe "$1" || fail "CodeSpec policy is not planning-only: $1"
 }
 loaded_rule_line() {
+    local loaded_file="${4:-${LOADED_CODESPEC:-$TEMP/loaded-codespec.json}}"
     awk -v wanted_action="$1" -v wanted_resource="$2" -v wanted_effect="$3" '
         BEGIN {FS="\""}
         /"action":/ {
@@ -25,9 +26,35 @@ loaded_rule_line() {
                 exit
             }
         }
-    ' "$TEMP/loaded-codespec.json"
+    ' "$loaded_file"
 }
 loaded_rule() { [[ -n "$(loaded_rule_line "$@")" ]]; }
+inspect_codespec_profile() {
+    local source="$1" name="$2" project="$TEMP/$2-project" home="$TEMP/$2-home"
+    local agent_output="$TEMP/$2-agents.json"
+    LOADED_CODESPEC="$TEMP/$2-loaded-codespec.json"
+    mkdir -p "$project/.opencode/agents" "$home"
+    cp "$source" "$project/.opencode/agents/codespec.md"
+    (
+        cd "$project"
+        env -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR \
+            HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+            XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache" \
+            XDG_STATE_HOME="$home/.local/state" \
+            opencode debug agents --standalone > "$agent_output"
+    )
+    awk '
+        /^  \{$/ {inside=1; target=0}
+        inside {
+            if (/"id": "codespec"/) target=1
+            if (target) print
+            if (/^  \},?$/) {
+                if (target) exit
+                inside=0
+            }
+        }
+    ' "$agent_output" > "$LOADED_CODESPEC"
+}
 mkdir -p "$TEMP/project"
 record() {
     cat > "$TEMP/project/INSTRUCTIONS.md" <<'EOF'
@@ -201,31 +228,63 @@ if opencode_codespec_policy_safe "$TEMP/tampered-codespec"; then
     fail "mismatched CodeSpec planning-path marker was trusted"
 fi
 
-# Inspect the permission rules OpenCode loads, without starting a model session.
+# Malformed action names and permission values must not pass as safe profiles.
+write_codespec_profile() {
+    local edit_rule="$1"
+    cat > "$TEMP/installed" <<EOF
+---
+model: test/preserve
+permissions:
+  - {action: "*", resource: "*", effect: ask}
+  - {action: question, resource: "*", effect: allow}
+  - {action: read, resource: "*", effect: allow}
+  # codefactory-codespec-planning-path: docs/plans/*
+  - {$edit_rule}
+  - {action: edit, resource: "docs/plans/*", effect: allow}
+  - {action: shell, resource: "*", effect: deny}
+  - {action: subagent, resource: "*", effect: deny}
+---
+Old CodeSpec prompt
+EOF
+}
+for malformed in \
+    'action: ed it, resource: "*", effect: deny' \
+    'action: "ed it", resource: "*", effect: deny' \
+    'action: "edit ", resource: "*", effect: deny' \
+    'action: edit, resource: " * ", effect: deny' \
+    'action: edit, resource: "*", effect: den y' \
+    'action: "edit, resource: "*", effect: deny'; do
+    write_codespec_profile "$malformed"
+    cp "$TEMP/installed" "$TEMP/malformed-codespec"
+    if opencode_codespec_policy_safe "$TEMP/installed"; then
+        fail "malformed CodeSpec permission was treated as safe: $malformed"
+    fi
+    if yes=1 compose </dev/null; then
+        fail "--yes accepted malformed CodeSpec permission: $malformed"
+    fi
+    cmp -s "$TEMP/installed" "$TEMP/malformed-codespec" \
+        || fail "--yes changed malformed CodeSpec adapter: $malformed"
+done
+
+# Confirm that only surrounding syntax whitespace is trimmed.
+write_codespec_profile 'action:   edit   , resource:   "*"   , effect:   deny  '
+codespec_safe "$TEMP/installed"
+cp "$TEMP/installed" "$TEMP/spaced-codespec"
+yes=1 compose </dev/null
+cmp -s "$TEMP/installed" "$TEMP/spaced-codespec" \
+    || fail "unattended reinstall changed a valid spaced CodeSpec profile"
+
+# Inspect rules OpenCode loads, without starting a model session.
 if command -v opencode >/dev/null 2>&1; then
-    mkdir -p "$TEMP/effective-project/.opencode/agents" "$TEMP/effective-home"
-    cp "$TEMP/result" "$TEMP/effective-project/.opencode/agents/codespec.md"
-    (
-        cd "$TEMP/effective-project"
-        env -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR \
-            HOME="$TEMP/effective-home" \
-            XDG_CONFIG_HOME="$TEMP/effective-home/.config" \
-            XDG_DATA_HOME="$TEMP/effective-home/.local/share" \
-            XDG_CACHE_HOME="$TEMP/effective-home/.cache" \
-            XDG_STATE_HOME="$TEMP/effective-home/.local/state" \
-            opencode debug agents --standalone > "$TEMP/opencode-agents.json"
-    )
-    awk '
-        /^  \{$/ {inside=1; target=0}
-        inside {
-            if (/"id": "codespec"/) target=1
-            if (target) print
-            if (/^  \},?$/) {
-                if (target) exit
-                inside=0
-            }
-        }
-    ' "$TEMP/opencode-agents.json" > "$TEMP/loaded-codespec.json"
+    write_codespec_profile 'action: ed it, resource: "*", effect: deny'
+    inspect_codespec_profile "$TEMP/installed" malformed
+    loaded_rule '*' '*' ask || fail "OpenCode did not load the broad CodeSpec ask rule"
+    loaded_rule 'ed it' '*' deny || fail "OpenCode did not load the malformed action name"
+    if loaded_rule edit '*' deny; then
+        fail "OpenCode loaded a deny for edits from the malformed action"
+    fi
+
+    inspect_codespec_profile "$TEMP/result" effective
     loaded_rule edit '*' deny || fail "OpenCode did not load CodeSpec's edit deny"
     loaded_rule edit 'docs/plans/*' allow || fail "OpenCode did not load the planning-path exception"
     loaded_rule shell '*' deny || fail "OpenCode did not load CodeSpec's shell deny"

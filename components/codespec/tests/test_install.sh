@@ -96,8 +96,11 @@ cat > "$TEMP_DIR/codespec-migration/.opencode/agents/codespec.md" <<'EOF'
 model: test/preserve
 permissions:
   - {action: "*", resource: "*", effect: ask}
+  # codefactory-codespec-planning-path: docs/plans/*
+  - {action: ed it, resource: "*", effect: deny}
   - {action: edit, resource: "docs/plans/*", effect: allow}
-  - {action: shell, resource: "*", effect: ask}
+  - {action: shell, resource: "*", effect: deny}
+  - {action: subagent, resource: "*", effect: deny}
 ---
 Old CodeSpec prompt
 EOF

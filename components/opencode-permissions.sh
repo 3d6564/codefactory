@@ -11,6 +11,14 @@ opencode_safe_check() {
     [[ "$1" =~ ^bash\ [a-zA-Z0-9_][a-zA-Z0-9_./-]*\.sh$ && "$1" != *..* ]]
 }
 
+# Remove only whitespace around a YAML field value.
+opencode_trim_space() {
+    local value="$1" LC_ALL=C
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    printf '%s' "$value"
+}
+
 # Select or remove one permission block in supported mapping-style frontmatter.
 # Plain top-level keys delimit blocks; indentless sequence items do not.
 # Reject ambiguous layouts before changing an adapter; this is not a YAML parser.
@@ -42,8 +50,9 @@ opencode_permission_block() {
 # Recognize only CodeSpec profiles that keep every product edit and shell call
 # denied, with at most one explicit planning-record path exception.
 opencode_codespec_policy_safe() {
-    local file="$1" block line rule action resource effect
+    local file="$1" block line rule action resource effect action_quoted
     local edit_denied=0 edit_allow=0 shell_denied=0 subagent_denied=0 planning_path=""
+    local LC_ALL=C
 
     block="$(opencode_permission_block show "$file")" || return 1
     while IFS= read -r line; do
@@ -59,17 +68,28 @@ opencode_codespec_policy_safe() {
         rule="${line#'  - {action: '}"
         rule="${rule%\}}"
         IFS=',' read -r action resource effect <<< "$rule"
-        action="${action// /}"
-        action="${action#\"}"
-        action="${action%\"}"
-        resource="${resource# resource: \"}"
-        resource="${resource%\"}"
-        effect="${effect# effect: }"
-        [[ "$resource" != *'"'* && "$effect" =~ ^(allow|deny|ask)$ ]] || return 1
+        action="$(opencode_trim_space "$action")"
+        action_quoted=0
+        if [[ "$action" == \"*\" ]]; then
+            action="${action:1:${#action}-2}"
+            action_quoted=1
+        elif [[ "$action" == *\"* ]]; then
+            return 1
+        fi
+        resource="$(opencode_trim_space "$resource")"
+        [[ "$resource" == resource:* ]] || return 1
+        resource="$(opencode_trim_space "${resource#resource:}")"
+        [[ "$resource" == \"*\" ]] || return 1
+        resource="${resource:1:${#resource}-2}"
+        [[ "$resource" != *'"'* ]] || return 1
+        effect="$(opencode_trim_space "$effect")"
+        [[ "$effect" == effect:* ]] || return 1
+        effect="$(opencode_trim_space "${effect#effect:}")"
+        [[ "$effect" =~ ^(allow|deny|ask)$ ]] || return 1
 
         case "$action" in
             '*')
-                [[ "$resource" == '*' && "$effect" == ask ]] || return 1
+                [[ "$action_quoted" == 1 && "$resource" == '*' && "$effect" == ask ]] || return 1
                 (( ! edit_denied && ! shell_denied && ! subagent_denied )) || return 1 ;;
             edit)
                 if [[ "$resource" == '*' && "$effect" == deny ]]; then
