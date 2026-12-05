@@ -7,6 +7,72 @@ source "$ROOT/components/opencode-permissions.sh"
 fail() { echo "FAIL permissions: $*" >&2; exit 1; }
 contains() { grep -qF -- "$2" "$1" || fail "$1 missing $2"; }
 absent() { if grep -qF -- "$2" "$1"; then fail "$1 contains $2"; fi; }
+codespec_safe() {
+    opencode_codespec_policy_safe "$1" || fail "CodeSpec policy is not planning-only: $1"
+}
+loaded_rule_line() {
+    local loaded_file="${4:-${LOADED_CODESPEC:-$TEMP/loaded-codespec.json}}"
+    awk -v wanted_action="$1" -v wanted_resource="$2" -v wanted_effect="$3" '
+        BEGIN {FS="\""}
+        /"action":/ {
+            rule_line=NR
+            action=$4
+            if (getline <= 0) next
+            resource=$4
+            if (getline <= 0) next
+            effect=$4
+            if (action == wanted_action && resource == wanted_resource && effect == wanted_effect) {
+                print rule_line
+                exit
+            }
+        }
+    ' "$loaded_file"
+}
+loaded_rule() { [[ -n "$(loaded_rule_line "$@")" ]]; }
+loaded_broad_allow_after() {
+    local boundary="$1" loaded_file="${LOADED_CODESPEC:-$TEMP/loaded-codespec.json}"
+    awk -v boundary="$boundary" '
+        BEGIN {FS="\""}
+        /"action":/ {
+            rule_line=NR
+            action=$4
+            if (getline <= 0) next
+            resource=$4
+            if (getline <= 0) next
+            effect=$4
+            if (rule_line > boundary && action == "*" && resource == "*" && effect == "allow") {
+                found=1
+            }
+        }
+        END {exit !found}
+    ' "$loaded_file"
+}
+inspect_codespec_profile() {
+    local source="$1" name="$2" project="$TEMP/$2-project" home="$TEMP/$2-home"
+    local agent_output="$TEMP/$2-agents.json"
+    LOADED_CODESPEC="$TEMP/$2-loaded-codespec.json"
+    mkdir -p "$project/.opencode/agents" "$home"
+    cp "$source" "$project/.opencode/agents/codespec.md"
+    (
+        cd "$project"
+        env -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR \
+            HOME="$home" XDG_CONFIG_HOME="$home/.config" \
+            XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache" \
+            XDG_STATE_HOME="$home/.local/state" \
+            opencode debug agents --standalone > "$agent_output"
+    )
+    awk '
+        /^  \{$/ {inside=1; target=0}
+        inside {
+            if (/"id": "codespec"/) target=1
+            if (target) print
+            if (/^  \},?$/) {
+                if (target) exit
+                inside=0
+            }
+        }
+    ' "$agent_output" > "$LOADED_CODESPEC"
+}
 mkdir -p "$TEMP/project"
 record() {
     cat > "$TEMP/project/INSTRUCTIONS.md" <<'EOF'
@@ -42,7 +108,14 @@ for name in codebrief codespec codewriter codereview; do
     absent "$TEMP/result" 'permission:'
     case "$name" in
         codebrief) contains "$TEMP/result" 'action: edit, resource: "INSTRUCTIONS.md", effect: allow' ;;
-        codespec) contains "$TEMP/result" 'action: edit, resource: "docs/plans/*", effect: allow' ;;
+        codespec)
+            contains "$TEMP/result" 'action: edit, resource: "*", effect: deny'
+            contains "$TEMP/result" 'action: edit, resource: "docs/plans/*", effect: allow'
+            contains "$TEMP/result" 'action: shell, resource: "*", effect: deny'
+            contains "$TEMP/result" 'action: subagent, resource: "*", effect: deny'
+            absent "$TEMP/result" 'action: shell, resource: "*", effect: ask'
+            absent "$TEMP/result" 'action: edit, resource: "*.env", effect: ask'
+            codespec_safe "$TEMP/result" ;;
         codewriter) contains "$TEMP/result" 'action: edit, resource: "*", effect: allow'
             contains "$TEMP/result" 'action: edit, resource: "INSTRUCTIONS.md", effect: ask'
             contains "$TEMP/result" 'action: shell, resource: "bash tests/test_install.sh", effect: allow' ;;
@@ -53,6 +126,7 @@ for name in codebrief codespec codewriter codereview; do
     cp "$TEMP/result" "$TEMP/installed"
     yes=1 compose </dev/null
     cmp -s "$TEMP/result" "$TEMP/installed" || fail "reinstall lost $name preferences"
+    if [[ "$name" == codespec ]]; then codespec_safe "$TEMP/result"; fi
     printf 'y\n' | compose
     cmp -s "$TEMP/result" "$TEMP/installed" || fail "interactive retain changed $name"
     rm "$TEMP/installed"
@@ -95,11 +169,25 @@ for name in codebrief codespec codewriter codereview; do
     contains "$TEMP/result" 'action: read, resource: "*", effect: ask'
     absent "$TEMP/result" 'action: edit, resource: "*", effect: allow'
     absent "$TEMP/result" 'action: shell, resource: "bash tests/test_install.sh", effect: allow'
+    if [[ "$name" == codespec ]]; then
+        contains "$TEMP/result" 'action: edit, resource: "*", effect: deny'
+        contains "$TEMP/result" 'action: shell, resource: "*", effect: deny'
+        codespec_safe "$TEMP/result"
+    fi
     compose </dev/null
     absent "$TEMP/result" 'action: edit, resource: "*", effect: allow'
     absent "$TEMP/result" 'action: shell, resource: "bash tests/test_install.sh", effect: allow'
     # Unrelated header fields survive an explicitly confirmed permission update.
-    { echo '---'; echo 'model: test/keep'; echo 'permissions:'; echo '  - {action: "*", resource: "*", effect: ask}'; echo '---'; } > "$TEMP/installed"
+    if [[ "$name" == codespec ]]; then
+        {
+            echo '---'
+            echo 'model: test/keep'
+            opencode_permission_block show "$ROOT/components/codespec/packaging/opencode/agent-frontmatter.md"
+            echo '---'
+        } > "$TEMP/installed"
+    else
+        { echo '---'; echo 'model: test/keep'; echo 'permissions:'; echo '  - {action: "*", resource: "*", effect: ask}'; echo '---'; } > "$TEMP/installed"
+    fi
     record
     compose <<< $'n\ny'
     contains "$TEMP/result" 'model: test/keep'
@@ -123,6 +211,164 @@ for name in codebrief codespec codewriter codereview; do
     compose </dev/null
     absent "$TEMP/result" 'action: read, resource: "*.env", effect: ask'
 done
+
+# Unsafe saved CodeSpec permissions cannot be retained by unattended reinstall
+# or by declining an explicit, previewed migration.
+name=codespec
+record
+cat > "$TEMP/installed" <<'EOF'
+---
+model: test/preserve
+permissions:
+  - {action: "*", resource: "*", effect: ask}
+  - {action: question, resource: "*", effect: allow}
+  - {action: read, resource: "*", effect: allow}
+  - {action: edit, resource: "docs/plans/*", effect: allow}
+  - {action: shell, resource: "*", effect: ask}
+---
+Old CodeSpec prompt
+EOF
+cp "$TEMP/installed" "$TEMP/old-codespec"
+if yes=1 compose </dev/null; then fail "unattended CodeSpec migration accepted"; fi
+cmp -s "$TEMP/installed" "$TEMP/old-codespec" || fail "--yes changed old CodeSpec permissions"
+if printf 'n\n' | compose; then fail "declined CodeSpec migration accepted"; fi
+cmp -s "$TEMP/installed" "$TEMP/old-codespec" || fail "declined migration changed CodeSpec adapter"
+compose <<< $'y\ny'
+contains "$TEMP/log" 'planning-only'
+contains "$TEMP/result" 'model: test/preserve'
+contains "$TEMP/result" 'action: edit, resource: "*", effect: deny'
+contains "$TEMP/result" 'action: shell, resource: "*", effect: deny'
+absent "$TEMP/result" 'action: shell, resource: "*", effect: ask'
+codespec_safe "$TEMP/result"
+sed 's|codefactory-codespec-planning-path: docs/plans/.*|codefactory-codespec-planning-path: src/*|' \
+    "$TEMP/result" > "$TEMP/tampered-codespec"
+if opencode_codespec_policy_safe "$TEMP/tampered-codespec"; then
+    fail "mismatched CodeSpec planning-path marker was trusted"
+fi
+
+# Malformed values, missing catch-all rules, and unsafe rule ordering must not
+# pass as safe saved profiles.
+write_codespec_profile() {
+    local edit_rule="$1" layout="${2:-first}"
+    {
+        cat <<EOF
+---
+model: test/preserve
+permissions:
+EOF
+        if [[ "$layout" == first || "$layout" == broad-allow-late ]]; then
+            echo '  - {action: "*", resource: "*", effect: ask}'
+        fi
+        if [[ "$layout" == minimal ]]; then
+            cat <<'EOF'
+  - {action: edit, resource: "*", effect: deny}
+  - {action: shell, resource: "*", effect: deny}
+  - {action: subagent, resource: "*", effect: deny}
+EOF
+        else
+            cat <<EOF
+  - {action: question, resource: "*", effect: allow}
+  - {action: read, resource: "*", effect: allow}
+  # codefactory-codespec-planning-path: docs/plans/*
+  - {$edit_rule}
+  - {action: edit, resource: "docs/plans/*", effect: allow}
+  - {action: shell, resource: "*", effect: deny}
+  - {action: subagent, resource: "*", effect: deny}
+EOF
+        fi
+        case "$layout" in
+            late) echo '  - {action: "*", resource: "*", effect: ask}' ;;
+            broad-allow-late) echo '  - {action: "*", resource: "*", effect: allow}' ;;
+        esac
+        cat <<'EOF'
+---
+Old CodeSpec prompt
+EOF
+    } > "$TEMP/installed"
+}
+assert_unattended_codespec_refused() {
+    local reason="$1"
+    cp "$TEMP/installed" "$TEMP/unsafe-codespec"
+    if opencode_codespec_policy_safe "$TEMP/installed"; then
+        fail "unsafe CodeSpec permissions were treated as safe: $reason"
+    fi
+    if yes=1 compose </dev/null; then
+        fail "--yes accepted unsafe CodeSpec permissions: $reason"
+    fi
+    cmp -s "$TEMP/installed" "$TEMP/unsafe-codespec" \
+        || fail "--yes changed unsafe CodeSpec adapter: $reason"
+}
+for malformed in \
+    'action: ed it, resource: "*", effect: deny' \
+    'action: "ed it", resource: "*", effect: deny' \
+    'action: "edit ", resource: "*", effect: deny' \
+    'action: edit, resource: " * ", effect: deny' \
+    'action: edit, resource: "*", effect: den y' \
+    'action: "edit, resource: "*", effect: deny'; do
+    write_codespec_profile "$malformed"
+    assert_unattended_codespec_refused "$malformed"
+done
+write_codespec_profile 'action: edit, resource: "*", effect: deny' missing
+assert_unattended_codespec_refused 'missing catch-all ask'
+write_codespec_profile 'action: edit, resource: "*", effect: deny' late
+assert_unattended_codespec_refused 'catch-all ask follows specific rules'
+write_codespec_profile 'action: edit, resource: "*", effect: deny' broad-allow-late
+assert_unattended_codespec_refused 'broad allow follows catch-all ask'
+write_codespec_profile '' minimal
+assert_unattended_codespec_refused 'minimal profile has only narrow denies'
+
+# Confirm that only surrounding syntax whitespace is trimmed.
+write_codespec_profile 'action:   edit   , resource:   "*"   , effect:   deny  '
+codespec_safe "$TEMP/installed"
+cp "$TEMP/installed" "$TEMP/spaced-codespec"
+yes=1 compose </dev/null
+cmp -s "$TEMP/installed" "$TEMP/spaced-codespec" \
+    || fail "unattended reinstall changed a valid spaced CodeSpec profile"
+
+# Inspect rules OpenCode loads, without starting a model session.
+if command -v opencode >/dev/null 2>&1; then
+    write_codespec_profile '' minimal
+    inspect_codespec_profile "$TEMP/installed" missing-catchall
+    loaded_rule '*' '*' allow || fail "OpenCode did not load the default broad allow"
+    if loaded_rule '*' '*' ask; then
+        fail "OpenCode loaded a catch-all ask for the minimal profile"
+    fi
+    loaded_rule edit '*' deny || fail "OpenCode did not load minimal profile's edit deny"
+    loaded_rule shell '*' deny || fail "OpenCode did not load minimal profile's shell deny"
+    loaded_rule subagent '*' deny || fail "OpenCode did not load minimal profile's subagent deny"
+
+    write_codespec_profile 'action: ed it, resource: "*", effect: deny'
+    inspect_codespec_profile "$TEMP/installed" malformed
+    loaded_rule '*' '*' ask || fail "OpenCode did not load the broad CodeSpec ask rule"
+    loaded_rule 'ed it' '*' deny || fail "OpenCode did not load the malformed action name"
+    if loaded_rule edit '*' deny; then
+        fail "OpenCode loaded a deny for edits from the malformed action"
+    fi
+
+    inspect_codespec_profile "$TEMP/result" effective
+    loaded_rule edit '*' deny || fail "OpenCode did not load CodeSpec's edit deny"
+    loaded_rule edit 'docs/plans/*' allow || fail "OpenCode did not load the planning-path exception"
+    loaded_rule shell '*' deny || fail "OpenCode did not load CodeSpec's shell deny"
+    loaded_rule subagent '*' deny || fail "OpenCode did not load CodeSpec's subagent deny"
+    base_allow_line="$(loaded_rule_line '*' '*' allow)"
+    agent_ask_line="$(loaded_rule_line '*' '*' ask)"
+    question_allow_line="$(loaded_rule_line question '*' allow)"
+    edit_deny_line="$(loaded_rule_line edit '*' deny)"
+    plan_allow_line="$(loaded_rule_line edit 'docs/plans/*' allow)"
+    ((base_allow_line < agent_ask_line && agent_ask_line < question_allow_line \
+        && question_allow_line < edit_deny_line && edit_deny_line < plan_allow_line)) \
+        || fail "OpenCode loaded CodeSpec rules in an unsafe order"
+    if loaded_broad_allow_after "$agent_ask_line"; then
+        fail "OpenCode loaded a broad allow after CodeSpec's catch-all ask"
+    fi
+    if loaded_rule shell '*' allow || loaded_rule shell '*' ask; then
+        fail "OpenCode loaded a shell exception for CodeSpec"
+    fi
+else
+    echo "OpenCode CLI unavailable; loaded-permission inspection skipped." >&2
+fi
+rm "$TEMP/installed"
+
 # Permission boundaries include indentless YAML sequences, not only mappings.
 # Compare the complete header to a known output rather than requiring a parser.
 name=codewriter

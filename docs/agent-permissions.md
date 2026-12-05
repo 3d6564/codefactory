@@ -1,8 +1,9 @@
 # OpenCode agent permissions
 
-All four agents support an optional permission interview on installation.
-Other hosts and skill-only installs are unchanged. CodeBrief is optional.
-No project content is executed and no parser dependency is added.
+All four OpenCode agents support an optional permission interview on
+installation. Other host adapters and skill-only installs use prompt rules;
+they do not enforce this permission profile. CodeBrief is optional. No project
+content is executed and no parser dependency is added.
 
 ```sh
 bash install.sh all --agent opencode --local .
@@ -12,9 +13,11 @@ Each agent shows its current permission block and proposed exact rules.
 Only explicit `y` or `yes` applies them. Global installation asks again because
 grants affect other projects. `--yes` skips this interview: new agents use
 packaged cautious permissions; reinstalls retain existing metadata and grants.
-It never means permission consent. To change preferences, reinstall without
-`--yes`, decline “Retain”, review, and confirm. Declining permission changes
-does not cancel prompt updates; normal file replacement confirmation applies.
+It never means permission consent. CodeSpec is an exception: an existing
+OpenCode profile that is not verified as planning-only cannot be retained by
+`--yes`. Reinstall without `--yes`, review the migration, and confirm it. If
+migration is declined, the CodeSpec adapter stays unchanged. Other metadata is
+preserved.
 
 ## Confirmed project record
 
@@ -60,41 +63,58 @@ not shared host configuration. This avoids adapter rules overriding a separate
 permission configuration. Last matching rule wins.
 
 - **Cautious:** packaged permissions. Reads/searches are allowed with sensitive
-  read exclusions. Edits ask except CodeReview, which denies them. CodeBrief
-  denies shell; other roles ask. External paths ask.
+  read exclusions. CodeBrief and CodeWriter ask before edits; CodeSpec and
+  CodeReview deny edits. CodeBrief and CodeSpec deny shell calls; CodeWriter
+  and CodeReview ask. CodeSpec also denies subagent calls. External paths ask.
 - **Role-based:** all actions ask initially; questions, reads, glob, and grep
-  allow. CodeBrief/CodeSpec allow edits only at the confirmed instruction/
-  planning path (otherwise ask). CodeWriter allows project edits. CodeReview
-  denies edits. CodeWriter/CodeReview can allow one exact agreed shell check.
-  Other shell commands and remote actions ask.
+  allow. CodeBrief allows edits only at the confirmed instruction path.
+  CodeSpec denies edits except at the confirmed planning-record path, and denies
+  shell and subagent calls. CodeWriter allows project edits. CodeReview denies
+  edits. CodeWriter/CodeReview can allow one exact agreed shell check. Other
+  shell commands and remote actions ask.
 - **Custom:** the same bounded choices, but ask whether to allow reads/searches
-  and CodeWriter project edits. No arbitrary configuration or command prefixes.
+  and CodeWriter project edits. CodeSpec keeps its planning-only edit, shell,
+  and subagent rules. No arbitrary configuration or command prefixes.
 
-Sensitive read/edit patterns (`*.env`, `*.env.*`, `*.pem`, `*.key`, `*id_rsa`,
-`*id_ed25519`, `.git/*`) ask after role grants; CodeReview edits stay denied.
-External access always asks. Cautious retains packaged sensitive read denials.
+Sensitive read patterns (`*.env`, `*.env.*`, `*.pem`, `*.key`, `*id_rsa`,
+`*id_ed25519`) ask after role grants; CodeReview edits stay denied. CodeSpec
+denies those edit paths as well. External access always asks. Cautious retains
+packaged sensitive read denials.
 CodeWriter edits to `.opencode/*`, `opencode.json*`, `AGENTS.md`,
 `INSTRUCTIONS.md`, and `CONTRIBUTING.md` also ask.
 Unknown sensitive filenames and search content cannot all be recognized.
 
-Ticket publication, issue/PR work, merges, releases, deployment, sensitive data,
-and work outside scope retain conversational approvals. There are no `bash *`,
-`npm *`, `git *`, or broad `gh *` grants. After approving a remote action,
-use host approval once. Batch/workflow intent cannot be encoded as a shell
-prefix without broader authority.
+CodeSpec's supported tracker tools remain available through normal host
+permissions, which ask before unapproved tools. Preview and approve the exact
+ticket batch before publication. Ticket publication, issue/PR work, merges,
+releases, deployment, sensitive data, and work outside scope retain
+conversational approvals. After approving a remote action, use the host approval
+where it is required. There are no `bash *`, `npm *`, `git *`, or broad `gh *`
+grants. In OpenCode, CodeSpec cannot publish through shell commands.
+Batch/workflow intent cannot be encoded as a shell prefix without broader
+authority.
 
-**Limits:** an allowed script runs its current contents with the user's
-authority. Inspect it before confirmation and recheck changes. Tool rules
-are not a sandbox, do not detect all secrets, and cannot enforce “only this
-approved batch.” Host scanners and saved approvals have their own behavior.
-Glob/grep check queries rather than each target path. Project instructions
-and explicit approvals remain required.
+**Limits:** OpenCode agent rules deny CodeSpec shell use and direct edits outside
+the selected planning path. The selected path is a trust boundary: choose a
+location for planning records, not product files. OpenCode rules are not a
+sandbox and do not prove model behavior. Other host adapters and skill-only
+installs have prompt rules only; their host tools can still write files or run
+commands. Supported tracker tools can publish only after the required prompt
+approval and host permission. Host scanners, saved approvals, project
+instructions, and explicit approvals have their own behavior. Glob/grep check
+queries rather than each target path.
 
 ## Preservation
 
 Reinstalls retain the entire existing header unless a permission change is
-confirmed. Confirmed changes replace only top-level `permission`/`permissions`
-blocks. Other metadata and shared `opencode.json(c)` files are untouched.
+confirmed. Existing CodeSpec profiles that do not meet the planning-only rules
+require an explicit migration. Confirmed changes replace only top-level
+`permission`/`permissions` blocks. Other metadata and shared `opencode.json(c)`
+files are untouched.
+To retain a CodeSpec profile, its first permission rule must ask for every
+action and resource. Later role-specific rules can grant bounded actions or
+deny edits, shell, and subagent calls. This catch-all ask prevents unmatched
+tools from inheriting OpenCode's broad default; a later broad allow is refused.
 Invalid adapter headers and symlink adapter locations fail without replacing
 the adapter. Skills have no independent agent permission rules.
 
