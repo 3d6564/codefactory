@@ -27,3 +27,5 @@ jobs:
         run: bash components/codespec/tests/test_skill.sh
       - name: Run CodeSpec installer tests
         run: bash components/codespec/tests/test_install.sh
+      - name: Run offline CodeSpec issue sizing tests
+        run: python3 components/codespec/tests/issue_triage.py
