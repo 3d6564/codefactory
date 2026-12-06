@@ -20,13 +20,15 @@ grep -q 'def read_records' "$SKILL" || fail "missing docstring example"
 # Regression contract for #38. These checks guard prompt rules, not model execution.
 for rule in \
     'Read the project `INSTRUCTIONS.md` directly' \
-    'An unmarked parent file does not cancel a valid project marker.' \
-    'Do not load or rerun CodeBrief merely because its marker is present.' \
-    'A failed or unavailable check is not an absent marker.' \
-    'Do not require `rg` or hide search errors' \
-    'Ask only once for the current project' \
-    'Carry this record into handoff and context-compaction summaries.' \
-    'If the record is missing after resuming, reread the applicable instruction files before asking.' \
+    'exact standalone `<!-- codebrief -->` on the first nonblank line' \
+    'An unmarked parent does not cancel that marker.' \
+    'Run CodeBrief only on request.' \
+    'a failed check does not show that a marker is absent.' \
+    'Do not require `rg` or hide errors.' \
+    'ask once per project whether to continue.' \
+    'in handoff and compaction summaries.' \
+    'Do not repeat resolved questions.' \
+    'If the record is missing on resume, reread the files before asking.' \
     'Recheck when the project or applicable guidance changes.'
 do
     grep -qF -- "$rule" "$SKILL" || fail "missing CodeBrief confirmation rule: $rule"
