@@ -26,6 +26,24 @@ Use the requested mode; default to **guided**.
 
 All modes obey the same project rules and approval limits.
 
+## Choose a solution
+
+Check whether the request can be met without adding code. If a code change is
+needed, consider these options in order:
+
+1. Reuse a project helper or follow an existing project pattern.
+2. Use a standard-library or platform feature.
+3. Use a dependency the project already has.
+4. Write new code only if none of the earlier options meets the requirements.
+
+Choose the first option that meets the requirements and keeps the result
+readable. Do not force reuse or add settings or abstractions for needs that
+have not come up. Prefer readable code over a shorter patch. Update all
+affected callers and tests, even if that makes the patch longer.
+
+This order does not override project rules, approvals, compatibility,
+security, accessibility, error handling, or required checks.
+
 ## Code requirements
 
 - **Clarity:** Write correct, human-readable code. Use clear names, cohesive functions, explicit control flow, and project conventions. Avoid needless abstractions and dependencies.

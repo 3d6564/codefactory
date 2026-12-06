@@ -31,4 +31,18 @@ for rule in \
 do
     grep -qF -- "$rule" "$SKILL" || fail "missing CodeBrief confirmation rule: $rule"
 done
+
+# Guard the solution order and its limits in the prompt, not agent behavior.
+solution_rules="$(sed -n '/^## Choose a solution$/,/^## Code requirements$/p' "$SKILL")"
+expected_order=$'1. Reuse a project helper or follow an existing project pattern.\n2. Use a standard-library or platform feature.\n3. Use a dependency the project already has.\n4. Write new code only if none of the earlier options meets the requirements.'
+[[ "$(grep -E '^[0-9]+\. ' <<< "$solution_rules")" == "$expected_order" ]] \
+    || fail "missing or incorrect solution order"
+for rule in \
+    'Check whether the request can be met without adding code.' \
+    'Prefer readable code over a shorter patch.' \
+    'affected callers and tests' \
+    $'This order does not override project rules, approvals, compatibility,\nsecurity, accessibility, error handling, or required checks.'
+do
+    [[ "$solution_rules" == *"$rule"* ]] || fail "missing solution rule: $rule"
+done
 echo "CodeWriter skill contract checks passed."
