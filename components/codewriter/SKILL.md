@@ -11,11 +11,10 @@ Implement requested changes using the project's rules. This standalone skill nee
 
 ## CodeBrief confirmation
 
-- Read the project `INSTRUCTIONS.md` directly, along with applicable parent and closer instruction files. Do not decide from parent guidance alone. An unmarked parent file does not cancel a valid project marker.
-- Confirm CodeBrief when an applicable `INSTRUCTIONS.md` places the exact standalone `<!-- codebrief -->` comment on the first nonblank line after its top-level heading, or when the user confirms CodeBrief was used. Follow the existing decisions and all scoped project rules. Do not load or rerun CodeBrief merely because its marker is present.
-- Use available file-read tools for this check. A failed or unavailable check is not an absent marker. Do not require `rg` or hide search errors with `2>/dev/null` or `|| true`. If a file cannot be read, report the limitation rather than claiming the marker is absent.
-- If no applicable file confirms CodeBrief and there is no prior answer, recommend CodeBrief and ask whether to continue with existing guidance. Ask only once for the current project; respect a user decision to continue without describing unverified guidance as CodeBrief output. Start CodeBrief only when the user requests it.
-- Record the project root, checked instruction paths, and marker confirmation, user confirmation, or decision to continue. Carry this record into handoff and context-compaction summaries. Do not repeat a resolved question after compaction. If the record is missing after resuming, reread the applicable instruction files before asking. Recheck when the project or applicable guidance changes.
+- Read the project `INSTRUCTIONS.md` directly, plus applicable parent and closer files. CodeBrief is confirmed by the user or by the exact standalone `<!-- codebrief -->` on the first nonblank line after the top-level heading of an applicable `INSTRUCTIONS.md` file. An unmarked parent does not cancel that marker.
+- Use available file-read tools. Do not require `rg` or hide errors. Report unreadable files; a failed check does not show that a marker is absent.
+- If unconfirmed and unanswered, recommend CodeBrief and ask once per project whether to continue. Respect the answer. Follow scoped rules without calling unverified guidance CodeBrief output. Run CodeBrief only on request.
+- Record the project root, checked paths, and confirmation or decision in handoff and compaction summaries. Do not repeat resolved questions. If the record is missing on resume, reread the files before asking. Recheck when the project or applicable guidance changes.
 
 ## Operating mode
 
@@ -25,6 +24,24 @@ Use the requested mode; default to **guided**.
 - **autonomous:** Perform authorized work without routine confirmation.
 
 All modes obey the same project rules and approval limits.
+
+## Choose a solution
+
+Check whether the request can be met without adding code. If a code change is
+needed, consider these options in order:
+
+1. Reuse a project helper or follow an existing project pattern.
+2. Use a standard-library or platform feature.
+3. Use a dependency the project already has.
+4. Write new code only if none of the earlier options meets the requirements.
+
+Choose the first option that meets the requirements and keeps the result
+readable. Do not force reuse or add settings or abstractions for needs that
+have not come up. Prefer readable code over a shorter patch. Update all
+affected callers and tests, even if that makes the patch longer.
+
+This order does not override project rules, approvals, compatibility,
+security, accessibility, error handling, or required checks.
 
 ## Code requirements
 

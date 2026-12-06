@@ -20,15 +20,31 @@ grep -q 'def read_records' "$SKILL" || fail "missing docstring example"
 # Regression contract for #38. These checks guard prompt rules, not model execution.
 for rule in \
     'Read the project `INSTRUCTIONS.md` directly' \
-    'An unmarked parent file does not cancel a valid project marker.' \
-    'Do not load or rerun CodeBrief merely because its marker is present.' \
-    'A failed or unavailable check is not an absent marker.' \
-    'Do not require `rg` or hide search errors' \
-    'Ask only once for the current project' \
-    'Carry this record into handoff and context-compaction summaries.' \
-    'If the record is missing after resuming, reread the applicable instruction files before asking.' \
+    'exact standalone `<!-- codebrief -->` on the first nonblank line after the top-level heading of an applicable `INSTRUCTIONS.md` file.' \
+    'An unmarked parent does not cancel that marker.' \
+    'Run CodeBrief only on request.' \
+    'a failed check does not show that a marker is absent.' \
+    'Do not require `rg` or hide errors.' \
+    'ask once per project whether to continue.' \
+    'in handoff and compaction summaries.' \
+    'Do not repeat resolved questions.' \
+    'If the record is missing on resume, reread the files before asking.' \
     'Recheck when the project or applicable guidance changes.'
 do
     grep -qF -- "$rule" "$SKILL" || fail "missing CodeBrief confirmation rule: $rule"
+done
+
+# Guard the solution order and its limits in the prompt, not agent behavior.
+solution_rules="$(sed -n '/^## Choose a solution$/,/^## Code requirements$/p' "$SKILL")"
+expected_order=$'1. Reuse a project helper or follow an existing project pattern.\n2. Use a standard-library or platform feature.\n3. Use a dependency the project already has.\n4. Write new code only if none of the earlier options meets the requirements.'
+[[ "$(grep -E '^[0-9]+\. ' <<< "$solution_rules")" == "$expected_order" ]] \
+    || fail "missing or incorrect solution order"
+for rule in \
+    'Check whether the request can be met without adding code.' \
+    'Prefer readable code over a shorter patch.' \
+    'affected callers and tests' \
+    $'This order does not override project rules, approvals, compatibility,\nsecurity, accessibility, error handling, or required checks.'
+do
+    [[ "$solution_rules" == *"$rule"* ]] || fail "missing solution rule: $rule"
 done
 echo "CodeWriter skill contract checks passed."
