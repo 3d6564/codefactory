@@ -1,0 +1,16 @@
+name: CodeSpec issue triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      # No checkout, issue payload processing, or inference until a model is approved.
+      - name: Report disabled inference
+        run: printf '%s\n' 'CodeSpec size estimate: disabled' >> "$GITHUB_STEP_SUMMARY"

@@ -50,7 +50,13 @@ bash components/codewriter/tests/test_install.sh
 bash components/codereview/tests/test_install.sh
 bash components/codespec/tests/test_skill.sh
 bash components/codespec/tests/test_install.sh
+python3 components/codespec/tests/issue_triage.py
 ```
+
+On new issues, the CodeSpec triage workflow reports `disabled`. It has no issue
+write access and sends no issue text to a model. The offline sizing tests use
+Python 3 and synthetic issues. Enable live inference only after the maintainer
+approves a model and runtime and verifies unattended use without charges.
 
 The tests use temporary directories and do not change the user's agent config.
 GitHub Actions runs the same commands on pull requests and on `main`. If a
