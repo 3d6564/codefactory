@@ -15,6 +15,7 @@ Examples:
   ./install.sh codewriter --agent opencode --global
   ./install.sh codewriter --agent claude --format skill --local .
   ./install.sh all --agent opencode --format both --local .
+  ./install.sh all --agent codex --format both --local .
   ./install.sh codebrief,codewriter --agent codex --format skill --global
 EOF
 }
@@ -22,7 +23,11 @@ EOF
 if (($# == 0)); then usage >&2; exit 1; fi
 case "$1" in --help|-h) usage; exit 0 ;; esac
 selection="$1"; shift
-if [[ "$selection" == all ]]; then selection="codebrief,codespec,codewriter,codereview"; fi
+bundle=0
+if [[ "$selection" == all ]]; then
+  bundle=1
+  selection="codebrief,codespec,codewriter,codereview"
+fi
 IFS=',' read -r -a components <<< "$selection"
 [[ "${#components[@]}" -gt 0 ]] || { usage >&2; exit 1; }
 declare -A seen=()
@@ -57,3 +62,6 @@ case "$format" in skill|agent|both) ;; *) echo "Unknown format: $format" >&2; ex
 for component in "${components[@]}"; do
   bash "$ROOT/components/install-capability.sh" "$component" "$@"
 done
+if ((bundle)) && [[ "$agent" == codex && "$format" == both ]]; then
+  bash "$ROOT/components/install-capability.sh" codefactory "$@"
+fi

@@ -2,7 +2,7 @@
 set -euo pipefail
 BASE="$(cd "$(dirname "$0")" && pwd)"
 NAME="$1"; shift
-case "$NAME" in codebrief|codespec|codewriter|codereview) ;; *) exit 1 ;; esac
+case "$NAME" in codebrief|codespec|codewriter|codereview|codefactory) ;; *) exit 1 ;; esac
 AGENT=""; FORMAT=agent; TARGET=global; DIR=""; YES=0
 while (($#)); do
  case "$1" in
@@ -21,9 +21,6 @@ if [[ "$TARGET" == local ]]; then
  [[ -d "$DIR" ]] || { echo "Missing project: $DIR" >&2; exit 1; }
  DIR="$(cd "$DIR" && pwd)"
 else DIR="$HOME"; fi
-SOURCE="$BASE/$NAME/prompt/$NAME.md"
-[[ "$NAME" == codewriter ]] && SOURCE="$BASE/codewriter/SKILL.md"
-[[ -f "$SOURCE" ]] || exit 1
 write() {
  local from="$1" to="$2" answer
  [[ ! -L "$to" ]] || { echo "Symlink refused: $to" >&2; return 1; }
@@ -35,6 +32,17 @@ write() {
  mkdir -p "$(dirname "$to")"
  install -m 0644 "$from" "$to"
 }
+
+# The full Codex install adds a workflow that uses the four existing roles.
+if [[ "$NAME" == codefactory ]]; then
+  [[ "$AGENT" == codex && "$FORMAT" == both ]] || exit 1
+  write "$BASE/../packaging/codex/codefactory/SKILL.md" "$DIR/.agents/skills/codefactory/SKILL.md"
+  exit
+fi
+
+SOURCE="$BASE/$NAME/prompt/$NAME.md"
+[[ "$NAME" == codewriter ]] && SOURCE="$BASE/codewriter/SKILL.md"
+[[ -f "$SOURCE" ]] || exit 1
 compose() {
   local tmp; tmp="$(mktemp)"
   if [[ "$AGENT" == opencode && "$2" == */agents/* ]]; then

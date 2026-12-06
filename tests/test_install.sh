@@ -60,5 +60,32 @@ assert_file "$TEMP_DIR/selection/.codefactory/skills/codespec/SKILL.md"
 assert_file "$TEMP_DIR/selection/.codefactory/skills/codewriter/SKILL.md"
 [[ ! -e "$TEMP_DIR/selection/.codefactory/skills/codebrief" ]] || fail "unselected component installed"
 
+mkdir -p "$TEMP_DIR/codex-project" "$TEMP_DIR/codex-skills" "$TEMP_DIR/codex-agents"
+bash "$PROJECT_DIR/install.sh" \
+    all --agent codex --format both --local "$TEMP_DIR/codex-project" --yes >/dev/null
+assert_file "$TEMP_DIR/codex-project/.agents/skills/codefactory/SKILL.md"
+cmp -s "$PROJECT_DIR/packaging/codex/codefactory/SKILL.md" \
+    "$TEMP_DIR/codex-project/.agents/skills/codefactory/SKILL.md" || fail "workflow payload differs from source"
+for component in codebrief codespec codewriter codereview; do
+    assert_file "$TEMP_DIR/codex-project/.codex/agents/$component.toml"
+    assert_file "$TEMP_DIR/codex-project/.agents/skills/$component/SKILL.md"
+done
+HOME="$TEMP_DIR/home" bash "$PROJECT_DIR/install.sh" \
+    all --agent codex --format both --global --yes >/dev/null
+cmp -s "$TEMP_DIR/codex-project/.agents/skills/codefactory/SKILL.md" \
+    "$TEMP_DIR/home/.agents/skills/codefactory/SKILL.md" || fail "workflow differs by scope"
+bash "$PROJECT_DIR/install.sh" \
+    all --agent codex --format both --local "$TEMP_DIR/codex-project" </dev/null >/dev/null
+bash "$PROJECT_DIR/install.sh" \
+    all --agent codex --format skill --local "$TEMP_DIR/codex-skills" --yes >/dev/null
+bash "$PROJECT_DIR/install.sh" \
+    all --agent codex --format agent --local "$TEMP_DIR/codex-agents" --yes >/dev/null
+bash "$PROJECT_DIR/install.sh" \
+    codespec,codewriter --agent codex --format both --local "$TEMP_DIR/selection" --yes >/dev/null
+for project in codex-skills codex-agents selection; do
+    [[ ! -e "$TEMP_DIR/$project/.agents/skills/codefactory" ]] || fail "workflow installed for $project"
+done
+[[ ! -e "$TEMP_DIR/home/.config/opencode/skills/codefactory" ]] || fail "Codex workflow installed for OpenCode"
+
 bash "$PROJECT_DIR/tests/test_permissions.sh"
 echo "Codefactory dispatcher checks passed."

@@ -28,6 +28,7 @@ Specify a supported host (`opencode`, `claude`, `cursor`, `copilot`, `codex`, or
 ./install.sh codespec --agent opencode --format both --local .
 ./install.sh codereview --agent copilot --format skill --local .
 ./install.sh all --agent opencode --format both --local .
+./install.sh all --agent codex --format both --local /path/to/project
 ```
 
 - `--format skill`: install a reusable skill without creating an agent definition.
@@ -38,9 +39,15 @@ Specify a supported host (`opencode`, `claude`, `cursor`, `copilot`, `codex`, or
 
 Select one component, a comma-separated set, or `all`. Component installers also support `--format`. Re-run the installer after updating CodeFactory.
 
-**Host differences:** Cursor uses its skill as the agent invocation surface rather than a separate agent definition. `prompt` produces portable prompt text, not a host-specific agent. Codex standalone skills use `.agents/skills`; Codex agent configurations use `.codex/agents`. An installed skill does not grant any tool permissions or automatic delegation.
+**Host differences:** Cursor uses its skill as the agent invocation surface rather than a separate agent definition. `prompt` produces portable prompt text, not a host-specific agent. Codex standalone skills use `.agents/skills` and Codex agent configurations use `.codex/agents`. Skill installation does not change tool permissions.
 
 ## Workflow
+
+In a Codex desktop project chat, use `$codefactory` after a full Codex
+installation with `--format both`. Describe the change and answer questions in
+the same chat. CodeFactory reuses confirmed project rules, agrees on any missing
+requirements, and starts CodeWriter after you authorize implementation. It can
+also hand off a requested independent review when a supported target is available.
 
 Run CodeBrief to create project instructions. Use CodeSpec to agree on behavior,
 save a plan, and prepare work tickets. Use CodeWriter to implement under those
