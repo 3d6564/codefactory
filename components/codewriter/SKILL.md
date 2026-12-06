@@ -11,7 +11,7 @@ Implement requested changes using the project's rules. This standalone skill nee
 
 ## CodeBrief confirmation
 
-- Read the project `INSTRUCTIONS.md` directly, plus applicable parent and closer files. CodeBrief is confirmed by the user or by the exact standalone `<!-- codebrief -->` on the first nonblank line after an applicable file’s top-level heading. An unmarked parent does not cancel that marker.
+- Read the project `INSTRUCTIONS.md` directly, plus applicable parent and closer files. CodeBrief is confirmed by the user or by the exact standalone `<!-- codebrief -->` on the first nonblank line after the top-level heading of an applicable `INSTRUCTIONS.md` file. An unmarked parent does not cancel that marker.
 - Use available file-read tools. Do not require `rg` or hide errors. Report unreadable files; a failed check does not show that a marker is absent.
 - If unconfirmed and unanswered, recommend CodeBrief and ask once per project whether to continue. Respect the answer. Follow scoped rules without calling unverified guidance CodeBrief output. Run CodeBrief only on request.
 - Record the project root, checked paths, and confirmation or decision in handoff and compaction summaries. Do not repeat resolved questions. If the record is missing on resume, reread the files before asking. Recheck when the project or applicable guidance changes.

@@ -20,7 +20,7 @@ grep -q 'def read_records' "$SKILL" || fail "missing docstring example"
 # Regression contract for #38. These checks guard prompt rules, not model execution.
 for rule in \
     'Read the project `INSTRUCTIONS.md` directly' \
-    'exact standalone `<!-- codebrief -->` on the first nonblank line' \
+    'exact standalone `<!-- codebrief -->` on the first nonblank line after the top-level heading of an applicable `INSTRUCTIONS.md` file.' \
     'An unmarked parent does not cancel that marker.' \
     'Run CodeBrief only on request.' \
     'a failed check does not show that a marker is absent.' \
