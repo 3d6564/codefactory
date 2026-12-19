@@ -99,6 +99,22 @@ for name in codebrief codewriter codereview; do
   assert_file "$TMP/home/.claude/agents/$name.md"
 done
 
+for handoff_rule in \
+    'offer a CodeReview subagent handoff only when the user requests or approves it' \
+    'Require the subagent to use the same local CodeReview rules' \
+    'Require host-enforced read-only permissions where available'
+do
+  for installed in \
+    "$TMP/project/.opencode/agents/codewriter.md" \
+    "$TMP/project/.claude/agents/codewriter.md" \
+    "$TMP/project/.github/agents/codewriter.agent.md" \
+    "$TMP/project/.codex/agents/codewriter.toml" \
+    "$TMP/project/.codefactory/codewriter.md"
+do
+    [[ -f "$installed" ]] && assert_has "$installed" "$handoff_rule"
+  done
+done
+
 # Reject malformed arguments and protect existing files.
 for invalid in unknown "codewriter,unknown" "codewriter,codewriter"; do
   if bash "$ROOT/install.sh" "$invalid" --agent opencode --format skill --local "$TMP/project" --yes >/dev/null 2>&1; then
