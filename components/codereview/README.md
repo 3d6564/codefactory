@@ -50,21 +50,39 @@ A review with no blocking findings and no required changes is valid.
 Do not invent findings, test risks, style notes, or filler suggestions to
 avoid an empty review.
 
-Run Codereview from the target repository and provide one provider URL or an
-unambiguous pull-request or merge-request number:
+Run Codereview from the target repository. For a remote review, provide one
+provider URL or an unambiguous pull-request or merge-request number:
 
 ```text
 /codereview 42
 /codereview https://gitlab.example.com/group/project/-/merge_requests/42
 ```
 
-Codereview detects the repository provider and supports GitHub, GitLab, and
-other configured providers through available tools. It asks before network
-access, performs a read-only review by default, and reports findings with file
-and line references. It makes provider review-workflow changes only when
-explicitly requested. Never edit target repository files, create commits, push
-code, or modify branches. Codereview merges the selected review item only after
-completing the review and receiving an explicit user request to merge it.
+For a local review, select staged changes, unstaged changes, or a supplied patch
+file explicitly:
+
+```text
+/codereview --staged
+/codereview --unstaged
+/codereview --patch path/to/change.patch
+```
+
+Include ticket text or acceptance criteria in the request when useful. If staged
+and unstaged changes both exist, Codereview uses only the requested scope. It
+asks which scope to review when the request is unclear. Local review needs no
+pull request, remote, or network access. Codereview reports the selected scope,
+findings, missing context, and checks skipped because they require writes or
+network access. It does not edit files, apply patches, change Git state, or
+contact external services during local review.
+
+For remote reviews, Codereview detects the repository provider and supports
+GitHub, GitLab, and other configured providers through available tools. It asks
+before network access, performs a read-only review by default, and reports
+findings with file and line references. It makes provider review-workflow
+changes only when explicitly requested. Never edit target repository files,
+create commits, push code, or modify branches. Codereview merges the selected
+review item only after completing the review and receiving an explicit user
+request to merge it.
 
 For a follow-up review, ask Codereview to recheck prior findings. It marks each
 finding Fixed, Not fixed, or Cannot check from current code and test evidence.

@@ -15,7 +15,7 @@ assert_marker_contract() {
 
     for file in "$PROJECT_DIR/prompt/codereview.md" \
         "$PROJECT_DIR/AGENTS.md" "$PROJECT_DIR/README.md"; do
-        normalized="$(tr '\n\t' '  ' < "$file" | tr -s ' ')"
+        normalized="$(tr '\r\n\t' '   ' < "$file" | tr -s ' ')"
         [[ "$normalized" == *"$placement"* ]] \
             || fail "$file does not define the Codebrief marker placement"
     done
@@ -27,7 +27,7 @@ assert_no_code_changes_contract() {
 
     for file in "$PROJECT_DIR/prompt/codereview.md" \
         "$PROJECT_DIR/AGENTS.md" "$PROJECT_DIR/README.md"; do
-        normalized="$(tr '\n\t' '  ' < "$file" | tr -s ' ')"
+        normalized="$(tr '\r\n\t' '   ' < "$file" | tr -s ' ')"
         [[ "$normalized" == *"$rule"* ]] \
             || fail "$file does not prohibit target repository edits"
     done
@@ -40,7 +40,7 @@ assert_merge_contract() {
 
     for file in "$PROJECT_DIR/prompt/codereview.md" \
         "$PROJECT_DIR/AGENTS.md" "$PROJECT_DIR/README.md"; do
-        normalized="$(tr '\n\t' '  ' < "$file" | tr -s ' ')"
+        normalized="$(tr '\r\n\t' '   ' < "$file" | tr -s ' ')"
         [[ "$normalized" == *"$completion_rule"* ]] \
             || fail "$file does not require review completion before merge"
         [[ "$normalized" == *"$request_rule"* ]] \
@@ -63,6 +63,22 @@ assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Follow-up Verification'
 assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Fixed**, **Not fixed**, or **Cannot check'
 assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Network approval does not authorize review-comment resolution'
 assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Do not resolve unrelated, outdated, informational, or duplicate review'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" '## Local Review'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'staged changes'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'unstaged changes'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'supplied patch file'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'git diff --cached'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'git diff'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'When staged and unstaged'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'changes both exist'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'honor the requested scope'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Do not apply the patch'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'network access'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'patch locations'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'checks skipped'
+assert_contains "$PROJECT_DIR/README.md" '/codereview --staged'
+assert_contains "$PROJECT_DIR/README.md" '/codereview --unstaged'
+assert_contains "$PROJECT_DIR/README.md" '/codereview --patch'
 assert_no_code_changes_contract
 assert_merge_contract
 for file in "$PROJECT_DIR/prompt/codereview.md" \
