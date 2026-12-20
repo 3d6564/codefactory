@@ -68,12 +68,18 @@ file explicitly:
 ```
 
 Include ticket text or acceptance criteria in the request when useful. If staged
-and unstaged changes both exist, Codereview uses only the requested scope. It
-asks which scope to review when the request is unclear. Local review needs no
+and unstaged changes both exist, Codereview uses only the requested scope.
+Staged reviews compare HEAD with the index. Unstaged reviews compare the
+index with tracked files in the working tree. If you request both, Codereview
+reports them separately. It asks which scope to review when the request is
+unclear. Local review needs no
 pull request, remote, or network access. Codereview reports the selected scope,
 findings, missing context, and checks skipped because they require writes or
 network access. It does not edit files, apply patches, change Git state, or
 contact external services during local review.
+
+See the [local review smoke test](tests/local-review.md) to check scope
+selection with overlapping edits and an unapplied patch.
 
 For remote reviews, Codereview detects the repository provider and supports
 GitHub, GitLab, and other configured providers through available tools. It asks

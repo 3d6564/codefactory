@@ -54,13 +54,21 @@ Accept these explicit local inputs without requiring a pull-request URL, merge-
 request URL, provider, or remote:
 
 - `--staged`: review staged changes from `git diff --cached` only.
+  Compare HEAD (or the empty tree before the first commit) with the index.
+  Read staged context from the index (`git show :<path>`), not the working tree.
+  Use index line numbers. Do not count unstaged fixes or working-tree test
+  results as evidence about staged code.
 - `--unstaged`: review unstaged tracked changes from `git diff` only. State that
   untracked files are not included; ask the user to supply them if they are in
-  scope.
+  scope. For context, compare the index with the working tree and cite
+  working-tree line numbers.
 - `--patch <path>`: read the supplied patch file as-is. Do not apply the patch.
 
 A user may explicitly request more than one scope. When staged and unstaged
 changes both exist, honor the requested scope and do not silently combine them.
+If both are requested, report the two comparisons separately, even for edits
+to the same file. If a version is unavailable, report the missing context
+instead of substituting another version.
 If the user asks for "local changes" or another ambiguous scope, ask whether to
 review staged changes, unstaged changes, both, or a supplied patch before
 inspecting the changes. If a patch and repository changes both exist, review

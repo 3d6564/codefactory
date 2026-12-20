@@ -128,7 +128,19 @@ assert_file "$TEMP_DIR/project/.opencode/agents/codereview.md"
 assert_file "$TEMP_DIR/project/.opencode/commands/codereview.md"
 assert_contains "$TEMP_DIR/project/.opencode/agents/codereview.md" "For a more independent review"
 assert_contains "$TEMP_DIR/project/.opencode/agents/codereview.md" "Has Codebrief been used"
-assert_contains "$TEMP_DIR/project/.opencode/commands/codereview.md" 'reference `$ARGUMENTS`'
+for root in "$TEMP_DIR/project/.opencode" "$TEMP_DIR/home/.config/opencode"; do
+    command_file="$root/commands/codereview.md"
+    agent_file="$root/agents/codereview.md"
+    for input in '$ARGUMENTS' '--staged' '--unstaged' '--patch <path>' \
+        'provider URL' 'unambiguous item number' 'no PR, remote, or network'; do
+        assert_contains "$command_file" "$input"
+    done
+    assert_contains "$agent_file" 'git show :<path>'
+    assert_contains "$agent_file" 'not the working tree'
+    assert_contains "$agent_file" 'compare the index with the working tree'
+    assert_contains "$agent_file" 'Do not apply the patch'
+    assert_contains "$agent_file" 'Ask before network access'
+done
 
 mkdir -p "$TEMP_DIR/refusal-home/.config/opencode/agents"
 printf 'old agent\n' > "$TEMP_DIR/refusal-home/.config/opencode/agents/codereview.md"
