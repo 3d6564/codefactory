@@ -15,7 +15,7 @@ assert_marker_contract() {
 
     for file in "$PROJECT_DIR/prompt/codereview.md" \
         "$PROJECT_DIR/AGENTS.md" "$PROJECT_DIR/README.md"; do
-        normalized="$(tr '\n\t' '  ' < "$file" | tr -s ' ')"
+        normalized="$(tr '\r\n\t' '   ' < "$file" | tr -s ' ')"
         [[ "$normalized" == *"$placement"* ]] \
             || fail "$file does not define the Codebrief marker placement"
     done
@@ -27,7 +27,7 @@ assert_no_code_changes_contract() {
 
     for file in "$PROJECT_DIR/prompt/codereview.md" \
         "$PROJECT_DIR/AGENTS.md" "$PROJECT_DIR/README.md"; do
-        normalized="$(tr '\n\t' '  ' < "$file" | tr -s ' ')"
+        normalized="$(tr '\r\n\t' '   ' < "$file" | tr -s ' ')"
         [[ "$normalized" == *"$rule"* ]] \
             || fail "$file does not prohibit target repository edits"
     done
@@ -40,7 +40,7 @@ assert_merge_contract() {
 
     for file in "$PROJECT_DIR/prompt/codereview.md" \
         "$PROJECT_DIR/AGENTS.md" "$PROJECT_DIR/README.md"; do
-        normalized="$(tr '\n\t' '  ' < "$file" | tr -s ' ')"
+        normalized="$(tr '\r\n\t' '   ' < "$file" | tr -s ' ')"
         [[ "$normalized" == *"$completion_rule"* ]] \
             || fail "$file does not require review completion before merge"
         [[ "$normalized" == *"$request_rule"* ]] \
@@ -63,6 +63,22 @@ assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Follow-up Verification'
 assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Fixed**, **Not fixed**, or **Cannot check'
 assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Network approval does not authorize review-comment resolution'
 assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Do not resolve unrelated, outdated, informational, or duplicate review'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" '## Local Review'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'staged changes'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'unstaged changes'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'supplied patch file'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'git diff --cached'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'git diff'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'When staged and unstaged'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'changes both exist'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'honor the requested scope'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'Do not apply the patch'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'network access'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'patch locations'
+assert_contains "$PROJECT_DIR/prompt/codereview.md" 'checks skipped'
+assert_contains "$PROJECT_DIR/README.md" '/codereview --staged'
+assert_contains "$PROJECT_DIR/README.md" '/codereview --unstaged'
+assert_contains "$PROJECT_DIR/README.md" '/codereview --patch'
 assert_no_code_changes_contract
 assert_merge_contract
 for file in "$PROJECT_DIR/prompt/codereview.md" \
@@ -112,7 +128,19 @@ assert_file "$TEMP_DIR/project/.opencode/agents/codereview.md"
 assert_file "$TEMP_DIR/project/.opencode/commands/codereview.md"
 assert_contains "$TEMP_DIR/project/.opencode/agents/codereview.md" "For a more independent review"
 assert_contains "$TEMP_DIR/project/.opencode/agents/codereview.md" "Has Codebrief been used"
-assert_contains "$TEMP_DIR/project/.opencode/commands/codereview.md" 'reference `$ARGUMENTS`'
+for root in "$TEMP_DIR/project/.opencode" "$TEMP_DIR/home/.config/opencode"; do
+    command_file="$root/commands/codereview.md"
+    agent_file="$root/agents/codereview.md"
+    for input in '$ARGUMENTS' '--staged' '--unstaged' '--patch <path>' \
+        'provider URL' 'unambiguous item number' 'no PR, remote, or network'; do
+        assert_contains "$command_file" "$input"
+    done
+    assert_contains "$agent_file" 'git show :<path>'
+    assert_contains "$agent_file" 'not the working tree'
+    assert_contains "$agent_file" 'compare the index with the working tree'
+    assert_contains "$agent_file" 'Do not apply the patch'
+    assert_contains "$agent_file" 'Ask before network access'
+done
 
 mkdir -p "$TEMP_DIR/refusal-home/.config/opencode/agents"
 printf 'old agent\n' > "$TEMP_DIR/refusal-home/.config/opencode/agents/codereview.md"

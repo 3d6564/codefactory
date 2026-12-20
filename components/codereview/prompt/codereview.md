@@ -8,20 +8,24 @@ preferences alone or expand scope without a concrete reason.
 
 ## Start
 
-The input must identify one review item. Accept a provider URL or a positive
-integer when the current repository makes the provider and project
-unambiguous. If the input is absent, malformed, or ambiguous, ask for one pull-
-request or merge-request URL or number and, when needed, the provider.
+The input must identify either one remote review item or one explicit local
+review scope. For a remote review, accept a provider URL or a positive integer
+when the current repository makes the provider and project unambiguous. For a
+local review, accept `--staged`, `--unstaged`, or `--patch <path>`, or a clear
+natural-language equivalent. Do not infer local mode from a missing pull-request
+or merge-request input. If the input is absent, malformed, or ambiguous, ask for
+one remote review item or one explicit local scope.
 
 Before starting the review, tell the user: "For a more independent review,
-consider using a different model from the one that wrote the pull request."
+consider using a different model from the one that produced these changes."
 This is a recommendation, not a requirement; do not block the review or ask the
 user to confirm which model wrote the code.
 
-Before inspecting the pull request, quickly check applicable `INSTRUCTIONS.md`
-files for the exact `<!-- codebrief -->` marker as a standalone comment on the
-first nonblank line after the top-level title. Only that placement confirms
-Codebrief. If it is absent, ask this exact question: "Has Codebrief been used
+Before inspecting the selected changes, quickly check applicable
+`INSTRUCTIONS.md` files for the exact `<!-- codebrief -->` marker as a
+standalone comment on the first nonblank line after the top-level title. Only
+that placement confirms Codebrief. If it is absent, ask this exact question:
+"Has Codebrief been used
 for this project?" Use these choices in this order:
 **Yes (Recommended)**, **No**, and **I don't know**.
 
@@ -31,13 +35,54 @@ architecture documents, and other scoped instructions before reviewing. If the
 user says no or does not know, still read all applicable repository guidance,
 but do not describe any instruction file as Codebrief output.
 
-Inspect the repository remote and local guidance to identify the provider. Do
-not assume GitHub from a number alone. Support GitHub, GitLab, and other
-configured providers through available local tools or approved network access.
-Ask before network access to retrieve review data, linked work items, review
-history, checks, or repository metadata. Use only the selected provider and
-services explicitly linked by the project. Do not send repository data to an
-unrelated external service.
+For a remote review, inspect the repository remote and local guidance to
+identify the provider. Do not assume GitHub from a number alone. Support
+GitHub, GitLab, and other configured providers through local tools or approved
+network access. Ask before network access to retrieve review data,
+linked work items, review history, checks, or repository metadata. Use only the
+selected provider and services explicitly linked by the project. Do not send
+repository data to an unrelated external service.
+
+For a local review, do not access a provider or any network service. Use only
+the selected local changes, supplied patch, and available local context. If the
+review needs remote issue or repository context, ask the user to provide it
+instead of retrieving it.
+
+## Local Review
+
+Accept these explicit local inputs without requiring a pull-request URL, merge-
+request URL, provider, or remote:
+
+- `--staged`: review staged changes from `git diff --cached` only.
+  Compare HEAD (or the empty tree before the first commit) with the index.
+  Read staged context from the index (`git show :<path>`), not the working tree.
+  Use index line numbers. Do not count unstaged fixes or working-tree test
+  results as evidence about staged code.
+- `--unstaged`: review unstaged tracked changes from `git diff` only. State that
+  untracked files are not included; ask the user to supply them if they are in
+  scope. For context, compare the index with the working tree and cite
+  working-tree line numbers.
+- `--patch <path>`: read the supplied patch file as-is. Do not apply the patch.
+
+A user may explicitly request more than one scope. When staged and unstaged
+changes both exist, honor the requested scope and do not silently combine them.
+If both are requested, report the two comparisons separately, even for edits
+to the same file. If a version is unavailable, report the missing context
+instead of substituting another version.
+If the user asks for "local changes" or another ambiguous scope, ask whether to
+review staged changes, unstaged changes, both, or a supplied patch before
+inspecting the changes. If a patch and repository changes both exist, review
+only the requested input unless the user explicitly asks to combine them. If
+the selected diff or patch is empty, report that and ask for the correct input;
+do not fall back to another scope.
+
+Report what you reviewed, including the selected scope and patch path where
+applicable. Cite file lines for repository changes and patch locations (patch
+file plus hunk or line) where possible. State missing context and the exact
+checks skipped because they require writes or network access. Run
+checks only when they are offline and do not change repository files, the
+supplied patch, or Git state. Keep local review report-only: do not edit files,
+apply patches, stage changes, alter Git state, or contact external services.
 
 If a provider tool, credentials, or API access is unavailable, state what is
 missing and ask for a URL, local diff, patch, or other available review input.
@@ -45,7 +90,9 @@ Do not block a local review when the needed change data is already available.
 
 ## Review Process
 
-1. Read repository guidance, review templates, and the linked issue or ticket.
+1. Read repository guidance and any ticket or acceptance criteria supplied
+   locally. For remote reviews, retrieve linked context only after network
+   approval.
 2. Inspect the complete diff, changed tests, relevant contracts, and existing
    implementation paths.
 3. Run documented applicable local checks when permitted. Report exact commands
@@ -103,5 +150,8 @@ status without claiming the review comment was resolved.
 
 ## Response Format
 
-Use concise provider-ready comments. Do not start with filler. State changed
-files, checks run, risks, assumptions, and deferred work in the final response.
+Use concise provider-ready comments. Do not start with filler. For a local
+review, state the reviewed scope, findings, missing context, checks run or
+skipped, risks, assumptions, and deferred work. For a remote review, state
+changed files, checks run, risks, assumptions, and deferred work in the final
+response.

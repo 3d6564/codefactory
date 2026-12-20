@@ -84,4 +84,10 @@ Use only available, authorized tools. Follow the project's issue, branch, commit
 
 Offer a CodeReview handoff when available; otherwise provide a review-ready summary. Do not represent self-review as independent review.
 
+For a host that supports delegation, offer a CodeReview subagent handoff only when the user requests or approves it. Pass the selected local scope explicitly: staged changes, unstaged changes, or a supplied patch file. Also pass any supplied ticket or acceptance criteria. Do not pass both staged and unstaged scope unless the user selected both or approved the combined scope.
+
+Require the subagent to use the same local CodeReview rules: report-only, no file edits, patch application, Git-state changes, commits, pushes, branch changes, or external-service changes. Require host-enforced read-only permissions where available. Ask for confirmation before network access, provider comments, reviews, issues, labels, or other remote changes.
+
+Use only the subagent's returned findings. State the reviewed scope and any missing context or skipped checks. Do not claim a handoff succeeded unless the subagent confirms the selected local scope and report-only restrictions. Do not include the optional handoff in hosts that do not support delegation.
+
 Report changed files, actual check results, assumptions, remaining risks, and deferred work. Identify every check you could not run.

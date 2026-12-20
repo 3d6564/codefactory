@@ -29,6 +29,8 @@ Use the repository-root installer or `components/codewriter/install.sh` with the
 
 Choose **guided** (default), **focused**, or **autonomous** behavior. All modes obey project permissions and approval limits. Run CodeReview separately when an independent review is useful.
 
+On hosts that support delegation, CodeWriter can pass explicit staged, unstaged, or patch-file scope to a CodeReview subagent only with user approval. The subagent must remain report-only and use read-only permissions where the host provides them.
+
 ## Verify
 
 ```bash

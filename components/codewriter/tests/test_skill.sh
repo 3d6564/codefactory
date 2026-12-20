@@ -34,6 +34,16 @@ do
     grep -qF -- "$rule" "$SKILL" || fail "missing CodeBrief confirmation rule: $rule"
 done
 
+for rule in \
+    'offer a CodeReview subagent handoff only when the user requests or approves it' \
+    'Pass the selected local scope explicitly' \
+    'Require the subagent to use the same local CodeReview rules' \
+    'Require host-enforced read-only permissions where available' \
+    'Do not include the optional handoff in hosts that do not support delegation'
+do
+    grep -qiF -- "$rule" "$SKILL" || fail "missing CodeReview handoff rule: $rule"
+done
+
 # Guard the solution order and its limits in the prompt, not agent behavior.
 solution_rules="$(sed -n '/^## Choose a solution$/,/^## Code requirements$/p' "$SKILL")"
 expected_order=$'1. Reuse a project helper or follow an existing project pattern.\n2. Use a standard-library or platform feature.\n3. Use a dependency the project already has.\n4. Write new code only if none of the earlier options meets the requirements.'
