@@ -82,6 +82,44 @@ for scope in local global; do
     done
 done
 
+# Only an explicit opt-in may call OpenCode's config writer.
+mkdir -p "$TEMP_DIR/bin" "$TEMP_DIR/github-home" "$TEMP_DIR/github-project"
+cat > "$TEMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$PWD" "$@" >> "$MCP_CALLS"
+exit "${MCP_EXIT_STATUS:-0}"
+EOF
+chmod +x "$TEMP_DIR/bin/opencode"
+(
+    export HOME="$TEMP_DIR/github-home" PATH="$TEMP_DIR/bin:$PATH"
+    export MCP_CALLS="$TEMP_DIR/mcp-calls"
+    project="$TEMP_DIR/github-project"
+    args=(--agent opencode --local "$project")
+    printf 'yes\n' | bash "$ROOT/install.sh" "${args[@]}" --yes
+    printf 'yes\n' | bash "$ROOT/install.sh" "${args[@]}" --format skill
+    printf '\n\n' | bash "$ROOT/install.sh" "${args[@]}"
+    [[ ! -e "$MCP_CALLS" ]] || fail "setup called OpenCode without consent"
+
+    printf '\nyes\n' | bash "$ROOT/install.sh" "${args[@]}" --format both > "$TEMP_DIR/github-output"
+    url=https://api.githubcopilot.com/mcp/x/issues/readonly
+    header='Authorization=Bearer {env:CODESPEC_GITHUB_TOKEN}'
+    printf '%s\n' "$project" mcp add codefactory-github-issues --url "$url" --header "$header" > "$TEMP_DIR/expected-calls"
+    diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "wrong local MCP configuration call"
+    assert_contains "$TEMP_DIR/github-output" 'CODESPEC_GITHUB_TOKEN'
+
+    bash "$ROOT/install.sh" --agent opencode --global --yes
+    printf '\nyes\n' | bash "$ROOT/install.sh" --agent opencode --global
+    printf '%s\n' "$HOME" mcp add codefactory-github-issues --url "$url" --header "$header" --global >> "$TEMP_DIR/expected-calls"
+    diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "wrong global MCP configuration call"
+
+    if printf '\nyes\n' | MCP_EXIT_STATUS=1 bash "$ROOT/install.sh" "${args[@]}" \
+        > "$TEMP_DIR/github-failure" 2>&1; then
+        fail "failed MCP configuration reported success"
+    fi
+    assert_contains "$TEMP_DIR/github-failure" 'CodeSpec is installed. OpenCode could not add'
+    assert_file "$project/.opencode/agents/codespec.md"
+)
+
 mkdir -p "$TEMP_DIR/refusal/.opencode/agents"
 printf 'existing user text\n' > "$TEMP_DIR/refusal/.opencode/agents/codespec.md"
 if printf 'n\n' | bash "$ROOT/install.sh" --agent opencode --local "$TEMP_DIR/refusal"; then
