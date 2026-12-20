@@ -92,6 +92,10 @@ bash components/codereview/tests/test_install.sh
 The tests use temporary directories and do not change the user's agent
 configuration.
 
+After a prompt or adapter change, run the optional
+[manual review evaluation](tests/manual/README.md) to check findings and
+follow-up decisions against synthetic pull requests.
+
 ## Contributing
 
 See the repository [CONTRIBUTING.md](../../CONTRIBUTING.md).
