@@ -10,6 +10,24 @@ with each version and release date before creating its tag.
 
 ## Releases
 
+### v0.3.0 — 2026-12-21
+
+- CodeSpec for OpenCode can use your existing `gh` login to read GitHub
+  files, issues, and pull requests, and to create issues after you approve
+  the exact draft. General shell access stays blocked. The tools require
+  neither an MCP connector nor a separate token.
+- To upgrade from the interim MCP setup, reinstall CodeSpec in the same scope
+  and opt into the GitHub CLI tools. Remove the old
+  `codefactory-github-issues` entry from `mcp.servers`. See the
+  [CodeSpec setup guide](components/codespec/README.md#use-github-in-opencode).
+- Enforce CodeSpec's planning-only permissions and add an offline issue-sizing
+  scaffold. Live automated triage stays disabled.
+- Add a guided CodeFactory workflow for Codex desktop.
+- CodeWriter now chooses the first solution that meets the requirements and
+  can hand off work to CodeReview.
+- CodeReview now supports staged changes, unstaged changes, and patch files.
+  Add manual review scenarios and record pilot results.
+
 ### v0.2.0 — 2026-12-04
 
 - Add CodeSpec, a separately installable capability that turns ideas into
