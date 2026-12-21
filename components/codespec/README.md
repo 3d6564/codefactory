@@ -104,15 +104,29 @@ multi-session planning.
 bash components/codespec/tests/test_skill.sh
 bash components/codespec/tests/test_install.sh
 bun test components/codespec/tests/issue-publisher.test.js
+python3 components/codespec/tests/test_runtime.py
 ```
 
 These offline checks cover prompt contracts, installer output, and publisher
 behavior against mock GitHub responses. Bun is needed only for the publisher
-tests. The checks do not test live tracker access.
+tests. The runtime check requires the OpenCode V2 CLI, uses loopback only,
+and waits for discovery after starting an isolated server. The checks do
+not test live tracker access.
 
-For a live check, use a GitHub test repository and a token scoped to it.
-Confirm `codefactory-github-issues` appears in `/mcps` and
-`codefactory-codespec-github` appears in the plugin list. Read a known file,
-issue, and pull request from CodeSpec. Preview a new issue and decline the
-confirmation; verify no issue was created. Repeat and approve the exact
-draft, then verify GitHub shows one new issue with that title and body.
+### Live GitHub smoke test for Codefactory maintainers
+
+Install CodeSpec with GitHub access in a separate local test checkout. Use a
+fine-grained token scoped to `3d6564/codefactory`. Confirm the connector
+appears in `/mcps` and `codefactory-codespec-github` appears in the plugin list.
+Run this command from the checkout with Python 3 and GitHub CLI available:
+
+```bash
+bash components/codespec/tests/test_github_live.sh
+```
+
+The script gives you an exact test draft and walks you through three reads,
+a declined publication, and an approved publication in CodeSpec. It checks the
+new issue against that draft before closing it. GitHub CLI performs cleanup
+with your maintainer credentials; CodeSpec cannot close issues. If any step
+fails, do not publish a replacement until you check whether the first attempt
+created an issue.

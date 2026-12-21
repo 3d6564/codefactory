@@ -46,4 +46,4 @@ if ! (mkdir -p -- "${publisher%/*}" && cp -- "$source_file" "$publisher"); then
     exit 1
 fi
 
-printf 'Set CODESPEC_GITHUB_TOKEN in the OpenCode service environment, then check "%s" in /mcps.\n' "$server"
+printf 'GitHub setup files installed. Set CODESPEC_GITHUB_TOKEN, then verify "%s" in /mcps and the publisher in the plugin list.\n' "$server"
