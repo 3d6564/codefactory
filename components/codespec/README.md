@@ -33,26 +33,23 @@ custom agent. Standalone skills do not grant tool permissions.
 
 ### Use GitHub in OpenCode
 
-When installing the OpenCode agent without `--yes`, opt in to add GitHub's
-hosted read-only connector and the CodeSpec issue publishing tool. This
-requires the OpenCode V2 CLI.
+When installing the OpenCode agent without `--yes`, opt in to install
+the CodeSpec GitHub tools. They reuse your existing GitHub CLI login.
 Use `--local .` for project settings or `--global` for all projects.
-OpenCode adds or replaces the `codefactory-github-issues` server entry.
-To upgrade an earlier read-only install, rerun the installer in the same
-scope and approve the new setup.
 `--yes` and skill-only installs skip this setup.
 
-Create a fine-grained GitHub personal access token for the repositories you want
-to access, with **Contents: Read-only**, **Pull requests: Read-only**, and
-**Issues: Read and write**. Make it available to the
-OpenCode service as the environment variable `CODESPEC_GITHUB_TOKEN`.
-The installer writes only the environment variable reference.
-In OpenCode, check `codefactory-github-issues` in `/mcps`. Once connected,
-switch to CodeSpec and ask it to view a file, issue, or pull request in a named
-repository. Approve the tool request when OpenCode asks.
+The OpenCode V2 service must run as the user who is signed in to GitHub CLI
+and have `gh` on its PATH. Check with `gh auth status --hostname github.com`.
+No MCP connector or separate token is required. Switch to CodeSpec and ask it
+to read a file, issue, or pull request in a named repository.
 To publish, review the exact issue drafts and approve their creation. The
 publishing tool can create issues and does not edit or close them. CodeSpec
-keeps shell access blocked, including `gh issue` commands.
+keeps general shell access blocked.
+
+To upgrade from #70, rerun the installer in the original scope and opt in.
+Remove only the old `codefactory-github-issues` entry under `mcp.servers` in
+the OpenCode configuration that installed it. The installer replaces the
+old publishing plugin in place and leaves MCP settings alone.
 
 ## Planning flow
 
@@ -115,9 +112,8 @@ not test live tracker access.
 
 ### Live GitHub smoke test for Codefactory maintainers
 
-Install CodeSpec with GitHub access in a separate local test checkout. Use a
-fine-grained token scoped to `3d6564/codefactory`. Confirm the connector
-appears in `/mcps` and `codefactory-codespec-github` appears in the plugin list.
+Install CodeSpec with GitHub access in a separate local test checkout. Sign
+in with `gh` and confirm `codefactory-codespec-github` appears in the plugin list.
 Run this command from the checkout with Python 3 and GitHub CLI available:
 
 ```bash

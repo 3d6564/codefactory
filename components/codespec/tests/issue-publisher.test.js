@@ -1,72 +1,94 @@
-import { afterEach, expect, mock, test } from "bun:test"
+import { afterAll, beforeAll, expect, test } from "bun:test"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import publisher from "../packaging/opencode/issue-publisher.js"
 
-const draft = { owner: "example", repo: "project", title: "Test title", body: "Test body" }
+const repo = { owner: "example", repo: "project" }
+const draft = { ...repo, title: "Test title", body: "@test\n--method DELETE" }
 const context = { agent: "codespec", sessionID: "session", messageID: "message", id: "tool" }
-const originalFetch = globalThis.fetch
-const originalToken = process.env.CODESPEC_GITHUB_TOKEN
+const action = "codespec_create_github_issue"
+const path = process.env.PATH
+let root, calls
 
-afterEach(() => {
-  globalThis.fetch = originalFetch
-  if (originalToken === undefined) delete process.env.CODESPEC_GITHUB_TOKEN
-  else process.env.CODESPEC_GITHUB_TOKEN = originalToken
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), "codespec-gh-test-"))
+  calls = join(root, "calls")
+  process.env.PATH = `${root}:${path}`
+  writeFileSync(join(root, "gh"), `#!/bin/sh
+printf '%s\\0' "$@" >> '${calls}'
+case "$*" in
+  *issues/401*) echo 'HTTP 401' >&2; exit 1 ;;
+  *issues/403*) echo 'HTTP 403' >&2; exit 1 ;;
+esac
+printf '%s\\n' '{"number":42,"html_url":"https://github.com/example/project/issues/42"}'
+`, { mode: 0o700 })
 })
 
-async function setup(confirm = true, status = 201) {
-  let tool, evaluate
-  const assert = mock(async (request) => {
-    // Simulate a host allow rule. The plugin must still ask.
-    const event = { ...request, effect: "allow" }
-    evaluate(event)
-    expect(event.effect).toBe("ask")
-    expect(event.message).toContain(JSON.stringify({
-      repository: "example/project", title: draft.title, body: draft.body,
-    }, null, 2))
-    expect(request.save).toEqual([])
-    if (!confirm) throw new Error("User declined")
-  })
+afterAll(() => {
+  process.env.PATH = path
+  rmSync(root, { recursive: true })
+})
+
+async function setup(confirm = true) {
+  writeFileSync(calls, "")
+  const tools = new Map()
+  let evaluate
   await publisher.setup({
-    permission: { hook: async (_, callback) => { evaluate = callback }, assert },
-    tool: { transform: async (register) => register({ add: (value) => { tool = value } }) },
+    permission: {
+      hook: async (_, callback) => { evaluate = callback },
+      assert: async (request) => {
+        const event = { ...request, effect: "allow" }
+        evaluate(event)
+        expect(event.effect).toBe("ask")
+        expect(event.message).toContain(JSON.stringify({
+          repository: "example/project", title: draft.title, body: draft.body,
+        }, null, 2))
+        expect(request.save).toEqual([])
+        if (!confirm) throw new Error("User declined")
+      },
+    },
+    tool: { transform: async (register) => register({ add: (tool) => tools.set(tool.name, tool) }) },
   })
-  const request = mock(async () => Response.json({
-    number: 42, html_url: "https://github.com/example/project/issues/42",
-  }, { status }))
-  globalThis.fetch = request
-  process.env.CODESPEC_GITHUB_TOKEN = "test-token"
-  return { tool, request, assert }
+  return tools
 }
 
-test("posts only the approved issue to the create endpoint", async () => {
-  const { tool, request, assert } = await setup()
-  expect(await tool.execute(draft, context)).toEqual({
+test("reads files, issues, and pull requests with fixed GET commands", async () => {
+  const tools = await setup()
+  for (const [kind, input, endpoint] of [
+    ["file", { path: "docs/my file.md" }, "contents/docs/my%20file.md"],
+    ["issue", { number: 3 }, "issues/3"],
+    ["pull_request", { number: 4 }, "pulls/4"],
+  ]) {
+    await tools.get(`codespec_read_github_${kind}`).execute({ ...repo, ...input }, context)
+    expect(readFileSync(calls, "utf8").split("\0")).toContain(`repos/example/project/${endpoint}`)
+  }
+  expect(readFileSync(calls, "utf8").match(/\0GET\0/g)).toHaveLength(3)
+  expect(tools.size).toBe(4)
+})
+
+test("posts only the approved issue as literal fields", async () => {
+  const tools = await setup()
+  expect(await tools.get(action).execute(draft, context)).toEqual({
     content: "Created GitHub issue #42: https://github.com/example/project/issues/42",
   })
-  const [[url, options]] = request.mock.calls
-  expect(url).toBe("https://api.github.com/repos/example/project/issues")
-  expect(options.method).toBe("POST")
-  expect(options.redirect).toBe("error")
-  expect(JSON.parse(options.body)).toEqual({ title: draft.title, body: draft.body })
-  expect(assert).toHaveBeenCalledTimes(1)
+  expect(readFileSync(calls, "utf8").split("\0").slice(0, -1)).toEqual([
+    "api", "--hostname", "github.com", "--method", "POST", "repos/example/project/issues",
+    "--raw-field", `title=${draft.title}`, "--raw-field", `body=${draft.body}`,
+  ])
 })
 
-test("declined approval never sends a request", async () => {
-  const { tool, request } = await setup(false)
-  await expect(tool.execute(draft, context)).rejects.toThrow("User declined")
-  expect(request).not.toHaveBeenCalled()
+test("declines publication, other agents, and invalid paths before calling gh", async () => {
+  const tools = await setup(false)
+  await expect(tools.get(action).execute(draft, context)).rejects.toThrow("User declined")
+  await expect(tools.get(action).execute(draft, { ...context, agent: "build" })).rejects.toThrow("Switch to CodeSpec")
+  await expect(tools.get("codespec_read_github_file").execute({ ...repo, path: "../README.md" }, context))
+    .rejects.toThrow("relative to the repository root")
+  expect(readFileSync(calls, "utf8")).toBe("")
 })
 
-test("missing credentials and other agents cannot publish", async () => {
-  const { tool, request, assert } = await setup()
-  await expect(tool.execute(draft, { ...context, agent: "build" })).rejects.toThrow("Switch to CodeSpec")
-  delete process.env.CODESPEC_GITHUB_TOKEN
-  await expect(tool.execute(draft, context)).rejects.toThrow("Set CODESPEC_GITHUB_TOKEN")
-  expect(assert).not.toHaveBeenCalled()
-  expect(request).not.toHaveBeenCalled()
-})
-
-test("GitHub errors are reported without retrying", async () => {
-  const { tool, request } = await setup(true, 403)
-  await expect(tool.execute(draft, context)).rejects.toThrow("HTTP 403")
-  expect(request).toHaveBeenCalledTimes(1)
+test("reports authentication and request failures", async () => {
+  const tool = (await setup()).get("codespec_read_github_issue")
+  await expect(tool.execute({ ...repo, number: 401 }, context)).rejects.toThrow("gh auth login")
+  await expect(tool.execute({ ...repo, number: 403 }, context)).rejects.toThrow("Check repository access")
 })
