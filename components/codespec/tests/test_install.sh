@@ -99,18 +99,28 @@ chmod +x "$TEMP_DIR/bin/opencode"
     printf 'yes\n' | bash "$ROOT/install.sh" "${args[@]}" --format skill
     printf '\n\n' | bash "$ROOT/install.sh" "${args[@]}"
     [[ ! -e "$MCP_CALLS" ]] || fail "setup called OpenCode without consent"
+    plugin=plugins/codefactory-codespec-github/index.js
+    [[ ! -e "$project/.opencode/$plugin" ]] || fail "setup installed a publisher without consent"
 
     printf '\nyes\n' | bash "$ROOT/install.sh" "${args[@]}" --format both > "$TEMP_DIR/github-output"
-    url=https://api.githubcopilot.com/mcp/x/issues/readonly
+    url=https://api.githubcopilot.com/mcp/readonly
     header='Authorization=Bearer {env:CODESPEC_GITHUB_TOKEN}'
-    printf '%s\n' "$project" mcp add codefactory-github-issues --url "$url" --header "$header" > "$TEMP_DIR/expected-calls"
+    tools='X-MCP-Tools=get_file_contents,issue_read,list_issues,search_issues,pull_request_read,list_pull_requests,search_pull_requests'
+    printf '%s\n' "$project" mcp add codefactory-github-issues --url "$url" --header "$header" --header "$tools" > "$TEMP_DIR/expected-calls"
     diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "wrong local MCP configuration call"
     assert_contains "$TEMP_DIR/github-output" 'CODESPEC_GITHUB_TOKEN'
+    cmp "$ROOT/packaging/opencode/issue-publisher.js" "$project/.opencode/$plugin"
+
+    # The same server name replaces an earlier read-only install on consent.
+    printf '\nyes\n' | bash "$ROOT/install.sh" "${args[@]}"
+    printf '%s\n' "$project" mcp add codefactory-github-issues --url "$url" --header "$header" --header "$tools" >> "$TEMP_DIR/expected-calls"
+    diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "upgrade did not update the existing server"
 
     bash "$ROOT/install.sh" --agent opencode --global --yes
     printf '\nyes\n' | bash "$ROOT/install.sh" --agent opencode --global
-    printf '%s\n' "$HOME" mcp add codefactory-github-issues --url "$url" --header "$header" --global >> "$TEMP_DIR/expected-calls"
+    printf '%s\n' "$HOME" mcp add codefactory-github-issues --url "$url" --header "$header" --header "$tools" --global >> "$TEMP_DIR/expected-calls"
     diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "wrong global MCP configuration call"
+    cmp "$ROOT/packaging/opencode/issue-publisher.js" "$HOME/.config/opencode/$plugin"
 
     if printf '\nyes\n' | MCP_EXIT_STATUS=1 bash "$ROOT/install.sh" "${args[@]}" \
         > "$TEMP_DIR/github-failure" 2>&1; then

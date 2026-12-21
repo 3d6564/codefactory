@@ -31,23 +31,28 @@ OpenCode installs a `codespec` agent and `/codespec` command. Claude supports
 its agent and `/codespec` skill. Other hosts use their installed skill or
 custom agent. Standalone skills do not grant tool permissions.
 
-### Check GitHub issues in OpenCode
+### Use GitHub in OpenCode
 
 When installing the OpenCode agent without `--yes`, opt in to add GitHub's
-hosted read-only Issues connector. This requires the OpenCode V2 CLI.
+hosted read-only connector and the CodeSpec issue publishing tool. This
+requires the OpenCode V2 CLI.
 Use `--local .` for project settings or `--global` for all projects.
 OpenCode adds or replaces the `codefactory-github-issues` server entry.
+To upgrade an earlier read-only install, rerun the installer in the same
+scope and approve the new setup.
 `--yes` and skill-only installs skip this setup.
 
 Create a fine-grained GitHub personal access token for the repositories you want
-to check, with **Issues: Read-only** permission. Make it available to the
+to access, with **Contents: Read-only**, **Pull requests: Read-only**, and
+**Issues: Read and write**. Make it available to the
 OpenCode service as the environment variable `CODESPEC_GITHUB_TOKEN`.
 The installer writes only the environment variable reference.
 In OpenCode, check `codefactory-github-issues` in `/mcps`. Once connected,
-switch to CodeSpec and ask it to list, search, or view issues in a named
+switch to CodeSpec and ask it to view a file, issue, or pull request in a named
 repository. Approve the tool request when OpenCode asks.
-The connector cannot publish tickets. CodeSpec keeps shell access blocked,
-including `gh issue` commands.
+To publish, review the exact issue drafts and approve their creation. The
+publishing tool can create issues and does not edit or close them. CodeSpec
+keeps shell access blocked, including `gh issue` commands.
 
 ## Planning flow
 

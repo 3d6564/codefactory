@@ -40,7 +40,7 @@ Specify a supported host (`opencode`, `claude`, `cursor`, `copilot`, `codex`, or
 Select one component, a comma-separated set, or `all`. Component installers also support `--format`. Re-run the installer after updating CodeFactory.
 
 The OpenCode CodeSpec agent installer offers optional
-[read-only GitHub issue access](components/codespec/README.md#check-github-issues-in-opencode).
+[GitHub access for CodeSpec](components/codespec/README.md#use-github-in-opencode).
 
 **Host differences:** Cursor uses its skill as the agent invocation surface rather than a separate agent definition. `prompt` produces portable prompt text, not a host-specific agent. Codex standalone skills use `.agents/skills` and Codex agent configurations use `.codex/agents`. Skill installation does not change tool permissions.
 
