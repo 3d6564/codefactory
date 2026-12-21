@@ -103,7 +103,16 @@ multi-session planning.
 ```bash
 bash components/codespec/tests/test_skill.sh
 bash components/codespec/tests/test_install.sh
+bun test components/codespec/tests/issue-publisher.test.js
 ```
 
-These offline checks cover prompt contracts and installer output. They do not
-prove that a model will follow every instruction or test live tracker access.
+These offline checks cover prompt contracts, installer output, and publisher
+behavior against mock GitHub responses. Bun is needed only for the publisher
+tests. The checks do not test live tracker access.
+
+For a live check, use a GitHub test repository and a token scoped to it.
+Confirm `codefactory-github-issues` appears in `/mcps` and
+`codefactory-codespec-github` appears in the plugin list. Read a known file,
+issue, and pull request from CodeSpec. Preview a new issue and decline the
+confirmation; verify no issue was created. Repeat and approve the exact
+draft, then verify GitHub shows one new issue with that title and body.

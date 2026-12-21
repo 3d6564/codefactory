@@ -87,20 +87,25 @@ mkdir -p "$TEMP_DIR/bin" "$TEMP_DIR/github-home" "$TEMP_DIR/github-project"
 cat > "$TEMP_DIR/bin/opencode" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$PWD" "$@" >> "$MCP_CALLS"
-exit "${MCP_EXIT_STATUS:-0}"
+[[ "${MCP_EXIT_STATUS:-0}" == 0 ]] || exit "$MCP_EXIT_STATUS"
+printf '%s\n' "$5" > "$MCP_SERVER_URL"
 EOF
 chmod +x "$TEMP_DIR/bin/opencode"
 (
     export HOME="$TEMP_DIR/github-home" PATH="$TEMP_DIR/bin:$PATH"
     export MCP_CALLS="$TEMP_DIR/mcp-calls"
+    export MCP_SERVER_URL="$TEMP_DIR/mcp-server-url"
     project="$TEMP_DIR/github-project"
     args=(--agent opencode --local "$project")
+    printf '%s\n' 'https://api.githubcopilot.com/mcp/x/issues/readonly' > "$MCP_SERVER_URL"
+    cp "$MCP_SERVER_URL" "$TEMP_DIR/old-mcp-server-url"
     printf 'yes\n' | bash "$ROOT/install.sh" "${args[@]}" --yes
     printf 'yes\n' | bash "$ROOT/install.sh" "${args[@]}" --format skill
     printf '\n\n' | bash "$ROOT/install.sh" "${args[@]}"
     [[ ! -e "$MCP_CALLS" ]] || fail "setup called OpenCode without consent"
     plugin=plugins/codefactory-codespec-github/index.js
     [[ ! -e "$project/.opencode/$plugin" ]] || fail "setup installed a publisher without consent"
+    cmp "$TEMP_DIR/old-mcp-server-url" "$MCP_SERVER_URL"
 
     printf '\nyes\n' | bash "$ROOT/install.sh" "${args[@]}" --format both > "$TEMP_DIR/github-output"
     url=https://api.githubcopilot.com/mcp/readonly
@@ -110,11 +115,7 @@ chmod +x "$TEMP_DIR/bin/opencode"
     diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "wrong local MCP configuration call"
     assert_contains "$TEMP_DIR/github-output" 'CODESPEC_GITHUB_TOKEN'
     cmp "$ROOT/packaging/opencode/issue-publisher.js" "$project/.opencode/$plugin"
-
-    # The same server name replaces an earlier read-only install on consent.
-    printf '\nyes\n' | bash "$ROOT/install.sh" "${args[@]}"
-    printf '%s\n' "$project" mcp add codefactory-github-issues --url "$url" --header "$header" --header "$tools" >> "$TEMP_DIR/expected-calls"
-    diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "upgrade did not update the existing server"
+    [[ "$(cat "$MCP_SERVER_URL")" == "$url" ]] || fail "upgrade did not update the previous server"
 
     bash "$ROOT/install.sh" --agent opencode --global --yes
     printf '\nyes\n' | bash "$ROOT/install.sh" --agent opencode --global

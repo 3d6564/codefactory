@@ -1,9 +1,16 @@
+const action = "codespec_create_github_issue"
+
 export default {
   id: "codefactory-codespec-github",
   async setup(ctx) {
+    await ctx.permission.hook("evaluate", (event) => {
+      if (event.action !== action) return
+      event.effect = "ask"
+      event.message = `Create this GitHub issue?\n${JSON.stringify(event.metadata, null, 2)}`
+    })
     await ctx.tool.transform((editor) => {
       editor.add({
-        name: "codespec_create_github_issue",
+        name: action,
         description: "Create one GitHub issue after the user approves the exact draft.",
         options: { codemode: false },
         input: {
@@ -24,12 +31,13 @@ export default {
           if (!token) throw new Error("Set CODESPEC_GITHUB_TOKEN in the OpenCode service environment.")
 
           const repository = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`
+          // Keep a previous tool approval from matching this creation request.
           await ctx.permission.assert({
             sessionID: context.sessionID,
             agent: context.agent,
             source: { type: "tool", messageID: context.messageID, id: context.id },
-            action: "codespec_create_github_issue",
-            resources: [`${repository}: ${title}`],
+            action,
+            resources: [`${repository}: ${crypto.randomUUID()}`],
             save: [],
             metadata: { repository, title, body },
           })
