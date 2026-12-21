@@ -138,3 +138,7 @@ case "$FORMAT" in
  agent) agent ;;
  both) agent; skill ;;
 esac
+
+if [[ "$NAME" == codespec && "$AGENT" == opencode && "$FORMAT" != skill ]] && (( ! YES )); then
+ bash "$BASE/codespec/packaging/opencode/github-issues.sh" "$TARGET" "$DIR"
+fi

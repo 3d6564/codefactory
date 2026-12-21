@@ -31,6 +31,29 @@ OpenCode installs a `codespec` agent and `/codespec` command. Claude supports
 its agent and `/codespec` skill. Other hosts use their installed skill or
 custom agent. Standalone skills do not grant tool permissions.
 
+### Use GitHub in OpenCode
+
+When installing the OpenCode agent without `--yes`, opt in to add GitHub's
+hosted read-only connector and the CodeSpec issue publishing tool. This
+requires the OpenCode V2 CLI.
+Use `--local .` for project settings or `--global` for all projects.
+OpenCode adds or replaces the `codefactory-github-issues` server entry.
+To upgrade an earlier read-only install, rerun the installer in the same
+scope and approve the new setup.
+`--yes` and skill-only installs skip this setup.
+
+Create a fine-grained GitHub personal access token for the repositories you want
+to access, with **Contents: Read-only**, **Pull requests: Read-only**, and
+**Issues: Read and write**. Make it available to the
+OpenCode service as the environment variable `CODESPEC_GITHUB_TOKEN`.
+The installer writes only the environment variable reference.
+In OpenCode, check `codefactory-github-issues` in `/mcps`. Once connected,
+switch to CodeSpec and ask it to view a file, issue, or pull request in a named
+repository. Approve the tool request when OpenCode asks.
+To publish, review the exact issue drafts and approve their creation. The
+publishing tool can create issues and does not edit or close them. CodeSpec
+keeps shell access blocked, including `gh issue` commands.
+
 ## Planning flow
 
 1. Read project guidance. Reuse CodeBrief output when confirmed by the marker
@@ -80,7 +103,30 @@ multi-session planning.
 ```bash
 bash components/codespec/tests/test_skill.sh
 bash components/codespec/tests/test_install.sh
+bun test components/codespec/tests/issue-publisher.test.js
+python3 components/codespec/tests/test_runtime.py
 ```
 
-These offline checks cover prompt contracts and installer output. They do not
-prove that a model will follow every instruction or test live tracker access.
+These offline checks cover prompt contracts, installer output, and publisher
+behavior against mock GitHub responses. Bun is needed only for the publisher
+tests. The runtime check requires the OpenCode V2 CLI, uses loopback only,
+and waits for discovery after starting an isolated server. The checks do
+not test live tracker access.
+
+### Live GitHub smoke test for Codefactory maintainers
+
+Install CodeSpec with GitHub access in a separate local test checkout. Use a
+fine-grained token scoped to `3d6564/codefactory`. Confirm the connector
+appears in `/mcps` and `codefactory-codespec-github` appears in the plugin list.
+Run this command from the checkout with Python 3 and GitHub CLI available:
+
+```bash
+bash components/codespec/tests/test_github_live.sh
+```
+
+The script gives you an exact test draft and walks you through three reads,
+a declined publication, and an approved publication in CodeSpec. It checks the
+new issue against that draft before closing it. GitHub CLI performs cleanup
+with your maintainer credentials; CodeSpec cannot close issues. If any step
+fails, do not publish a replacement until you check whether the first attempt
+created an issue.
