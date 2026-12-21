@@ -82,52 +82,46 @@ for scope in local global; do
     done
 done
 
-# Only an explicit opt-in may call OpenCode's config writer.
+# Only an explicit opt-in checks GitHub authentication and installs the tools.
 mkdir -p "$TEMP_DIR/bin" "$TEMP_DIR/github-home" "$TEMP_DIR/github-project"
-cat > "$TEMP_DIR/bin/opencode" <<'EOF'
+cat > "$TEMP_DIR/bin/gh" <<'EOF'
 #!/usr/bin/env bash
-printf '%s\n' "$PWD" "$@" >> "$MCP_CALLS"
-[[ "${MCP_EXIT_STATUS:-0}" == 0 ]] || exit "$MCP_EXIT_STATUS"
-printf '%s\n' "$5" > "$MCP_SERVER_URL"
+printf '%s\n' "$@" >> "$GH_CALLS"
+exit "${GH_EXIT_STATUS:-0}"
 EOF
-chmod +x "$TEMP_DIR/bin/opencode"
+chmod +x "$TEMP_DIR/bin/gh"
 (
     export HOME="$TEMP_DIR/github-home" PATH="$TEMP_DIR/bin:$PATH"
-    export MCP_CALLS="$TEMP_DIR/mcp-calls"
-    export MCP_SERVER_URL="$TEMP_DIR/mcp-server-url"
+    export GH_CALLS="$TEMP_DIR/gh-calls"
     project="$TEMP_DIR/github-project"
     args=(--agent opencode --local "$project")
-    printf '%s\n' 'https://api.githubcopilot.com/mcp/x/issues/readonly' > "$MCP_SERVER_URL"
-    cp "$MCP_SERVER_URL" "$TEMP_DIR/old-mcp-server-url"
+    printf '%s\n' '{"mcp":{"servers":{"other":{"disabled":true}}}}' > "$project/opencode.json"
+    cp "$project/opencode.json" "$TEMP_DIR/original-config"
     printf 'yes\n' | bash "$ROOT/install.sh" "${args[@]}" --yes
     printf 'yes\n' | bash "$ROOT/install.sh" "${args[@]}" --format skill
     printf '\n\n' | bash "$ROOT/install.sh" "${args[@]}"
-    [[ ! -e "$MCP_CALLS" ]] || fail "setup called OpenCode without consent"
+    [[ ! -e "$GH_CALLS" ]] || fail "setup called gh without consent"
     plugin=plugins/codefactory-codespec-github/index.js
     [[ ! -e "$project/.opencode/$plugin" ]] || fail "setup installed a publisher without consent"
-    cmp "$TEMP_DIR/old-mcp-server-url" "$MCP_SERVER_URL"
 
     printf '\nyes\n' | bash "$ROOT/install.sh" "${args[@]}" --format both > "$TEMP_DIR/github-output"
-    url=https://api.githubcopilot.com/mcp/readonly
-    header='Authorization=Bearer {env:CODESPEC_GITHUB_TOKEN}'
-    tools='X-MCP-Tools=get_file_contents,issue_read,list_issues,search_issues,pull_request_read,list_pull_requests,search_pull_requests'
-    printf '%s\n' "$project" mcp add codefactory-github-issues --url "$url" --header "$header" --header "$tools" > "$TEMP_DIR/expected-calls"
-    diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "wrong local MCP configuration call"
-    assert_contains "$TEMP_DIR/github-output" 'CODESPEC_GITHUB_TOKEN'
+    printf '%s\n' auth status --hostname github.com > "$TEMP_DIR/expected-calls"
+    diff -u "$TEMP_DIR/expected-calls" "$GH_CALLS" || fail "wrong local authentication check"
+    assert_contains "$TEMP_DIR/github-output" 'CodeSpec GitHub tools installed'
     cmp "$ROOT/packaging/opencode/issue-publisher.js" "$project/.opencode/$plugin"
-    [[ "$(cat "$MCP_SERVER_URL")" == "$url" ]] || fail "upgrade did not update the previous server"
+    cmp "$TEMP_DIR/original-config" "$project/opencode.json"
 
     bash "$ROOT/install.sh" --agent opencode --global --yes
     printf '\nyes\n' | bash "$ROOT/install.sh" --agent opencode --global
-    printf '%s\n' "$HOME" mcp add codefactory-github-issues --url "$url" --header "$header" --header "$tools" --global >> "$TEMP_DIR/expected-calls"
-    diff -u "$TEMP_DIR/expected-calls" "$MCP_CALLS" || fail "wrong global MCP configuration call"
+    printf '%s\n' auth status --hostname github.com >> "$TEMP_DIR/expected-calls"
+    diff -u "$TEMP_DIR/expected-calls" "$GH_CALLS" || fail "wrong global authentication check"
     cmp "$ROOT/packaging/opencode/issue-publisher.js" "$HOME/.config/opencode/$plugin"
 
-    if printf '\nyes\n' | MCP_EXIT_STATUS=1 bash "$ROOT/install.sh" "${args[@]}" \
+    if printf '\nyes\n' | GH_EXIT_STATUS=1 bash "$ROOT/install.sh" "${args[@]}" \
         > "$TEMP_DIR/github-failure" 2>&1; then
-        fail "failed MCP configuration reported success"
+        fail "missing GitHub authentication reported success"
     fi
-    assert_contains "$TEMP_DIR/github-failure" 'CodeSpec is installed. OpenCode could not add'
+    assert_contains "$TEMP_DIR/github-failure" 'gh auth login --hostname github.com'
     assert_file "$project/.opencode/agents/codespec.md"
 )
 

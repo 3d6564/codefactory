@@ -14,7 +14,7 @@ from urllib.request import Request, urlopen
 
 
 def main():
-    """Install into a temporary project and wait for both runtime catalogs."""
+    """Install into a temporary project and wait for plugin discovery."""
     component = Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="codespec-runtime-") as directory:
         root = Path(directory)
@@ -22,9 +22,14 @@ def main():
         project.mkdir()
         home = root / "home"
         home.mkdir()
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        gh = bin_dir / "gh"
+        gh.write_text('#!/bin/sh\n[ "$*" = "auth status --hostname github.com" ]\n')
+        gh.chmod(0o755)
         password = secrets.token_urlsafe(32)
         env = {
-            "PATH": os.environ["PATH"],
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "HOME": str(home),
             "OPENCODE_SERVER_PASSWORD": password,
         }
@@ -33,17 +38,10 @@ def main():
             env=env, check=True,
         )
         subprocess.run(
-            ["bash", str(component / "packaging/opencode/github-issues.sh"), "local", str(project)],
+            ["bash", str(component / "packaging/opencode/github-cli.sh"), "local", str(project)],
             input="yes\n", text=True, env=env, check=True,
         )
-        config_path = project / "opencode.json"
-        config = json.loads(config_path.read_text())
-        server = config["mcp"]["servers"]["codefactory-github-issues"]
-        assert server["url"] == "https://api.githubcopilot.com/mcp/readonly"
-        assert server["headers"]["Authorization"] == "Bearer {env:CODESPEC_GITHUB_TOKEN}"
-        # Keep the installed server entry discoverable without making a remote request.
-        server.update(url="http://127.0.0.1:1", headers={}, oauth=False)
-        config_path.write_text(json.dumps(config))
+        assert not (project / "opencode.json").exists(), "GitHub CLI setup wrote an OpenCode config"
 
         with subprocess.Popen(
             ["opencode", "serve", "--hostname", "127.0.0.1", "--port", "0"],
@@ -68,14 +66,12 @@ def main():
                 deadline = time.monotonic() + 15
                 while time.monotonic() < deadline:
                     plugins = catalog("plugin")
-                    servers = catalog("mcp")
                     plugin = next((p for p in plugins if p["id"] == "codefactory-codespec-github"), None)
-                    connector = next((s for s in servers if s["name"] == "codefactory-github-issues"), None)
-                    if plugin and plugin["state"]["status"] == "active" and connector:
-                        print("OpenCode discovered the active CodeSpec publisher and GitHub connector.")
+                    if plugin and plugin["state"]["status"] == "active":
+                        print("OpenCode discovered the active CodeSpec GitHub CLI plugin.")
                         return
                     time.sleep(0.2)
-                raise AssertionError(f"CodeSpec discovery did not complete: plugin={plugin}, connector={connector}")
+                raise AssertionError(f"CodeSpec discovery did not complete: plugin={plugin}")
             finally:
                 process.terminate()
 
