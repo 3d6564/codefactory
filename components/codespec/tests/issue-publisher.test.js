@@ -17,6 +17,7 @@ beforeAll(() => {
   process.env.PATH = `${root}:${path}`
   writeFileSync(join(root, "gh"), `#!/bin/sh
 printf '%s\\0' "$@" >> '${calls}'
+cat > '${calls}.stdin'
 case "$*" in
   *issues/401*) echo 'HTTP 401' >&2; exit 1 ;;
   *issues/403*) echo 'HTTP 403' >&2; exit 1 ;;
@@ -67,15 +68,18 @@ test("reads files, issues, and pull requests with fixed GET commands", async () 
   expect(tools.size).toBe(4)
 })
 
-test("posts only the approved issue as literal fields", async () => {
+test("sends the exact approved issue through stdin, not process arguments", async () => {
   const tools = await setup()
   expect(await tools.get(action).execute(draft, context)).toEqual({
     content: "Created GitHub issue #42: https://github.com/example/project/issues/42",
   })
   expect(readFileSync(calls, "utf8").split("\0").slice(0, -1)).toEqual([
     "api", "--hostname", "github.com", "--method", "POST", "repos/example/project/issues",
-    "--raw-field", `title=${draft.title}`, "--raw-field", `body=${draft.body}`,
+    "--input", "-",
   ])
+  expect(JSON.parse(readFileSync(`${calls}.stdin`, "utf8"))).toEqual({
+    title: draft.title, body: draft.body,
+  })
 })
 
 test("declines publication, other agents, and invalid paths before calling gh", async () => {

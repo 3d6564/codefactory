@@ -8,14 +8,19 @@ const repositoryFields = {
   repo: { type: "string", pattern: "^[A-Za-z0-9_.-]+$" },
 }
 
-async function github(args, signal) {
+/** Run a fixed GitHub CLI request, with an optional JSON body on standard input. */
+async function github(args, signal, payload) {
   try {
-    const { stdout } = await run("gh", ["api", "--hostname", "github.com", ...args], {
+    const request = run("gh", ["api", "--hostname", "github.com", ...args], {
       env: { ...process.env, GH_PROMPT_DISABLED: "1" },
       signal,
       timeout: 30_000,
       maxBuffer: 1024 * 1024,
     })
+    // A child that exits early can close the pipe before execFile reports its error.
+    request.child.stdin.on("error", () => request.child.kill())
+    request.child.stdin.end(payload)
+    const { stdout } = await request
     return stdout
   } catch (error) {
     if (error.code === "ENOENT") throw new Error("Install GitHub CLI on the OpenCode service PATH.")
@@ -89,8 +94,8 @@ export default {
           })
           const output = await github([
             "--method", "POST", `repos/${repository}/issues`,
-            "--raw-field", `title=${title}`, "--raw-field", `body=${body}`,
-          ], context.signal)
+            "--input", "-",
+          ], context.signal, JSON.stringify({ title, body }))
           try {
             const issue = JSON.parse(output)
             return `Created GitHub issue #${issue.number}: ${issue.html_url}`
