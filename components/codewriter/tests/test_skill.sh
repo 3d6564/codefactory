@@ -61,26 +61,18 @@ done
 # template; they do not establish how a model will assess actual evidence.
 evidence_rules="$(sed -n '/^## Acceptance evidence$/,/^## Tools and handoff$/p' "$SKILL")"
 for rule in \
-    'Use the approved issue or spec as the source of acceptance criteria.' \
-    "criterion's ID or original wording; do not redefine criteria or invent missing" \
-    'list every approved criterion once in a table' \
-    'columns `Criterion | Status | Evidence or reason`' \
-    'the PR description when the project workflow calls for a PR.' \
+    'In the handoff and any required PR description, list each approved issue/spec' \
+    'criterion once as `Criterion | Status | Evidence or reason`. Preserve IDs or' \
+    'original wording; do not redefine or invent criteria.' \
     '**Pass:** Evidence demonstrates the whole criterion.' \
-    '**Fail:** A change or check demonstrates that the criterion is not met.' \
-    'the failure, even when other checks pass.' \
-    '**Not verified:** Evidence is insufficient, or a required check was skipped' \
-    'or unavailable. State why.' \
-    'For partial evidence without a demonstrated' \
-    'failure, name both the covered portion and the remaining gap.' \
-    'Give a concrete evidence reference or reason for every row' \
-    'and result, a test name and run link, or an authorized manual check.' \
-    'check for several criteria only when it directly demonstrates each behavior.' \
-    'A green unrelated check never establishes Pass.' \
-    'results in a separate check summary.' \
-    'If no approved criteria are available, explicitly state "No approved acceptance' \
-    'criteria are available." Do not manufacture a checklist. Still include the' \
-    'normal check summary, including skipped or unavailable checks and their reasons.'
+    '**Fail:** Evidence demonstrates failure, even if other checks pass.' \
+    '**Not verified:** Evidence is insufficient or a check was skipped/unavailable;' \
+    'explain why. For partial evidence without failure, name coverage and gaps.' \
+    'Cite commands/results, test names/run links, or authorized manual checks. Reuse' \
+    'evidence only when it directly demonstrates each criterion; unrelated green' \
+    'checks never establish Pass. Report repository-wide checks separately.' \
+    'If no approved criteria exist, say so without inventing a checklist; retain the' \
+    'normal check summary, including skipped/unavailable checks and reasons.'
 do
     [[ "$evidence_rules" == *"$rule"* ]] || fail "missing acceptance evidence rule: $rule"
 done
