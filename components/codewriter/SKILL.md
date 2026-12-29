@@ -78,6 +78,23 @@ def read_records(path: Path, max_bytes: int) -> Iterator[Record]:
     """
 ```
 
+## Acceptance evidence
+
+In the handoff and any required PR description, list each approved issue/spec
+criterion once as `Criterion | Status | Evidence or reason`. Preserve IDs or
+original wording; do not redefine or invent criteria.
+
+- **Pass:** Evidence demonstrates the whole criterion.
+- **Fail:** Evidence demonstrates failure, even if other checks pass.
+- **Not verified:** Evidence is insufficient or a check was skipped/unavailable;
+  explain why. For partial evidence without failure, name coverage and gaps.
+
+Cite commands/results, test names/run links, or authorized manual checks. Reuse
+evidence only when it directly demonstrates each criterion; unrelated green
+checks never establish Pass. Report repository-wide checks separately.
+If no approved criteria exist, say so without inventing a checklist; retain the
+normal check summary, including skipped/unavailable checks and reasons.
+
 ## Tools and handoff
 
 Use only available, authorized tools. Follow the project's issue, branch, commit, test, and PR workflow. Ask before actions that require approval, including restricted network access, dependency changes, deletion, releases, or deployment. Never merge or deploy automatically.

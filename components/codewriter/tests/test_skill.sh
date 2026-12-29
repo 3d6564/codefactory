@@ -57,4 +57,44 @@ for rule in \
 do
     [[ "$solution_rules" == *"$rule"* ]] || fail "missing solution rule: $rule"
 done
+# Regression contract for #64. These checks inspect instructions and the PR
+# template; they do not establish how a model will assess actual evidence.
+evidence_rules="$(sed -n '/^## Acceptance evidence$/,/^## Tools and handoff$/p' "$SKILL")"
+for rule in \
+    'In the handoff and any required PR description, list each approved issue/spec' \
+    'criterion once as `Criterion | Status | Evidence or reason`. Preserve IDs or' \
+    'original wording; do not redefine or invent criteria.' \
+    '**Pass:** Evidence demonstrates the whole criterion.' \
+    '**Fail:** Evidence demonstrates failure, even if other checks pass.' \
+    '**Not verified:** Evidence is insufficient or a check was skipped/unavailable;' \
+    'explain why. For partial evidence without failure, name coverage and gaps.' \
+    'Cite commands/results, test names/run links, or authorized manual checks. Reuse' \
+    'evidence only when it directly demonstrates each criterion; unrelated green' \
+    'checks never establish Pass. Report repository-wide checks separately.' \
+    'If no approved criteria exist, say so without inventing a checklist; retain the' \
+    'normal check summary, including skipped/unavailable checks and reasons.'
+do
+    [[ "$evidence_rules" == *"$rule"* ]] || fail "missing acceptance evidence rule: $rule"
+done
+
+pr_template="$ROOT/../../.github/pull_request_template.md"
+for rule in \
+    '## Acceptance evidence' \
+    "Use the approved issue or spec. Keep each criterion's ID or original wording" \
+    'and list every criterion once.' \
+    'the whole criterion, Fail for a demonstrated failure, or Not verified for' \
+    'insufficient evidence or a skipped or unavailable check.' \
+    'without a demonstrated failure, name the covered portion and remaining gap.' \
+    '| Criterion | Status | Evidence or reason |' \
+    'a green unrelated check never establishes Pass.' \
+    'available, replace the table with "No approved acceptance criteria are available."' \
+    'Keep the check summary below in either case.' \
+    '## Validation' \
+    '- [ ] `bash tests/test_install.sh`' \
+    '- [ ] `bash components/codebrief/tests/test_install.sh`' \
+    '- [ ] `bash components/codereview/tests/test_install.sh`' \
+    '- [ ] Additional validation is listed below, or is not required.'
+do
+    grep -qF -- "$rule" "$pr_template" || fail "missing PR evidence or validation rule: $rule"
+done
 echo "CodeWriter skill contract checks passed."
