@@ -14,6 +14,7 @@ permissions:
   - {action: read, resource: "*id_ed25519", effect: deny}
   - {action: glob, resource: "*", effect: allow}
   - {action: grep, resource: "*", effect: allow}
+  - {action: skill, resource: "codebrief", effect: allow}
   - {action: question, resource: "*", effect: allow}
   - {action: edit, resource: "*", effect: ask}
   - {action: external_directory, resource: "*", effect: ask}

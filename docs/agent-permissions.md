@@ -19,6 +19,14 @@ OpenCode profile that is not verified as planning-only cannot be retained by
 migration is declined, the CodeSpec adapter stays unchanged. Other metadata is
 preserved.
 
+Selecting an agent or invoking its command opts into its bundled capability.
+New profiles allow loading only that agent's exact skill name without another
+tool prompt; other skills keep the profile's existing approval rules. Agent-only
+installs use bundled instructions and do not require a standalone skill.
+Saved profiles remain unchanged on reinstall. To adopt the own-skill rule,
+rerun without `--yes`, decline retaining permissions, and approve the proposed
+Cautious, Role-based, or Custom profile.
+
 ## Confirmed project record
 
 Read only the local target project's `INSTRUCTIONS.md`, or the current working

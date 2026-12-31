@@ -4,6 +4,7 @@ mode: primary
 temperature: 0.2
 permissions:
   - {action: "*", resource: "*", effect: ask}
+  - {action: skill, resource: "codewriter", effect: allow}
   - {action: question, resource: "*", effect: allow}
   - {action: read, resource: "*", effect: allow}
   - {action: read, resource: "*.env", effect: deny}
