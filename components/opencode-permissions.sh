@@ -112,6 +112,8 @@ opencode_codespec_policy_safe() {
             subagent)
                 [[ "$resource" == '*' && "$effect" == deny ]] || return 1
                 subagent_denied=1 ;;
+            skill)
+                [[ "$resource" == codespec && "$effect" == allow ]] || return 1 ;;
             question|read|glob|grep|external_directory)
                 ;;
             *)
@@ -224,6 +226,7 @@ opencode_compose() {
                 '  - {action: read, resource: "*", effect: allow}' \
                 '  - {action: glob, resource: "*", effect: allow}' \
                 '  - {action: grep, resource: "*", effect: allow}' > "$rules"
+            printf '  - {action: skill, resource: "%s", effect: allow}\n' "$name" >> "$rules"
             if [[ "$choice" == custom ]]; then
                 read -rp "Allow project reads/searches without prompts? [y/N] " answer || answer=""
                 if [[ "$answer" != y && "$answer" != yes ]]; then

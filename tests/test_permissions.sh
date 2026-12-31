@@ -10,6 +10,12 @@ absent() { if grep -qF -- "$2" "$1"; then fail "$1 contains $2"; fi; }
 codespec_safe() {
     opencode_codespec_policy_safe "$1" || fail "CodeSpec policy is not planning-only: $1"
 }
+own_skill_only() {
+    local adapter="$1" agent="$2" skill_rules
+    skill_rules="$(grep 'action: skill,' "$adapter")" || fail "$agent has no own-skill rule"
+    [[ "$skill_rules" == "  - {action: skill, resource: \"$agent\", effect: allow}" ]] \
+        || fail "$agent must allow only its own skill"
+}
 loaded_rule_line() {
     local loaded_file="${4:-${LOADED_CODESPEC:-$TEMP/loaded-codespec.json}}"
     awk -v wanted_action="$1" -v wanted_resource="$2" -v wanted_effect="$3" '
@@ -47,24 +53,28 @@ loaded_broad_allow_after() {
         END {exit !found}
     ' "$loaded_file"
 }
-inspect_codespec_profile() {
-    local source="$1" name="$2" project="$TEMP/$2-project" home="$TEMP/$2-home"
+inspect_agent_profile() {
+    local source="$1" name="$2" project="$TEMP/$2-project" runtime_home="$TEMP/$2-home"
+    local agent_id="${3:-codespec}" format="${4:-agent}"
     local agent_output="$TEMP/$2-agents.json"
     LOADED_CODESPEC="$TEMP/$2-loaded-codespec.json"
-    mkdir -p "$project/.opencode/agents" "$home"
-    cp "$source" "$project/.opencode/agents/codespec.md"
+    mkdir -p "$project/.opencode/agents" "$runtime_home"
+    cp "$source" "$project/.opencode/agents/$agent_id.md"
+    if [[ "$format" == both ]]; then
+        bash "$ROOT/install.sh" "$agent_id" --agent opencode --format skill --local "$project" --yes >/dev/null
+    fi
     (
         cd "$project"
         env -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR \
-            HOME="$home" XDG_CONFIG_HOME="$home/.config" \
-            XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache" \
-            XDG_STATE_HOME="$home/.local/state" \
+            HOME="$runtime_home" XDG_CONFIG_HOME="$runtime_home/.config" \
+            XDG_DATA_HOME="$runtime_home/.local/share" XDG_CACHE_HOME="$runtime_home/.cache" \
+            XDG_STATE_HOME="$runtime_home/.local/state" \
             opencode debug agents --standalone > "$agent_output"
     )
-    awk '
+    awk -v agent_id="$agent_id" '
         /^  \{$/ {inside=1; target=0}
         inside {
-            if (/"id": "codespec"/) target=1
+            if (index($0, "\"id\": \"" agent_id "\"")) target=1
             if (target) print
             if (/^  \},?$/) {
                 if (target) exit
@@ -98,12 +108,19 @@ compose() {
 for name in codebrief codespec codewriter codereview; do
     record
     yes=1 compose </dev/null
+    own_skill_only "$TEMP/result" "$name"
+    # Saved profiles are user-owned, including profiles predating #53.
+    sed '/action: skill,/d' "$TEMP/result" > "$TEMP/installed"
+    yes=1 compose </dev/null
+    cmp -s "$TEMP/result" "$TEMP/installed" || fail "reinstall changed saved $name permissions"
+    rm "$TEMP/installed"
     absent "$TEMP/result" 'action: shell, resource: "bash tests/test_install.sh", effect: allow'
     absent "$TEMP/result" 'action: edit, resource: "*", effect: allow'
     printf 'n\n' | compose
     absent "$TEMP/result" 'action: shell, resource: "bash tests/test_install.sh", effect: allow'
     printf 'y\n' | compose
     contains "$TEMP/log" 'Proposed exact'
+    own_skill_only "$TEMP/result" "$name"
     contains "$TEMP/result" 'action: external_directory, resource: "*", effect: ask'
     absent "$TEMP/result" 'permission:'
     case "$name" in
@@ -166,6 +183,7 @@ for name in codebrief codespec codewriter codereview; do
         compose <<< $'custom\nn\n\ny'
     fi
     contains "$TEMP/log" 'preference: custom'
+    own_skill_only "$TEMP/result" "$name"
     contains "$TEMP/result" 'action: read, resource: "*", effect: ask'
     absent "$TEMP/result" 'action: edit, resource: "*", effect: allow'
     absent "$TEMP/result" 'action: shell, resource: "bash tests/test_install.sh", effect: allow'
@@ -326,9 +344,41 @@ cmp -s "$TEMP/installed" "$TEMP/spaced-codespec" \
     || fail "unattended reinstall changed a valid spaced CodeSpec profile"
 
 # Inspect rules OpenCode loads, without starting a model session.
+for name in codebrief codespec codewriter codereview; do
+    for format in agent both; do
+        install_project="$TEMP/skill-$name-$format"
+        mkdir -p "$install_project"
+        bash "$ROOT/install.sh" "$name" --agent opencode --format "$format" \
+            --local "$install_project" --yes > "$TEMP/install-output" 2> "$TEMP/install-log"
+        adapter="$install_project/.opencode/agents/$name.md"
+        own_skill_only "$adapter" "$name"
+        contains "$install_project/.opencode/commands/$name.md" "agent: $name"
+        if [[ "$format" == agent ]]; then
+            [[ ! -e "$install_project/.opencode/skills/$name/SKILL.md" ]] \
+                || fail "$name agent-only install created a standalone skill"
+        else
+            contains "$install_project/.opencode/skills/$name/SKILL.md" "name: $name"
+        fi
+        if command -v opencode >/dev/null 2>&1; then
+            inspect_agent_profile "$adapter" "skill-$name-$format" "$name" "$format"
+            loaded_rule skill "$name" allow || fail "OpenCode did not load $name's own-skill allow"
+            if loaded_rule skill '*' allow; then fail "$name allows every skill"; fi
+        fi
+    done
+done
+
+# CodeSpec must reject own-skill rules that could grant unrelated capabilities.
+for skill_resource in '*' codewriter; do
+    sed "s/resource: \"codespec\", effect: allow/resource: \"$skill_resource\", effect: allow/" \
+        "$ROOT/components/codespec/packaging/opencode/agent-frontmatter.md" > "$TEMP/foreign-skill"
+    if opencode_codespec_policy_safe "$TEMP/foreign-skill"; then
+        fail "CodeSpec accepted a skill grant for $skill_resource"
+    fi
+done
+
 if command -v opencode >/dev/null 2>&1; then
     write_codespec_profile '' minimal
-    inspect_codespec_profile "$TEMP/installed" missing-catchall
+    inspect_agent_profile "$TEMP/installed" missing-catchall
     loaded_rule '*' '*' allow || fail "OpenCode did not load the default broad allow"
     if loaded_rule '*' '*' ask; then
         fail "OpenCode loaded a catch-all ask for the minimal profile"
@@ -338,14 +388,14 @@ if command -v opencode >/dev/null 2>&1; then
     loaded_rule subagent '*' deny || fail "OpenCode did not load minimal profile's subagent deny"
 
     write_codespec_profile 'action: ed it, resource: "*", effect: deny'
-    inspect_codespec_profile "$TEMP/installed" malformed
+    inspect_agent_profile "$TEMP/installed" malformed
     loaded_rule '*' '*' ask || fail "OpenCode did not load the broad CodeSpec ask rule"
     loaded_rule 'ed it' '*' deny || fail "OpenCode did not load the malformed action name"
     if loaded_rule edit '*' deny; then
         fail "OpenCode loaded a deny for edits from the malformed action"
     fi
 
-    inspect_codespec_profile "$TEMP/result" effective
+    inspect_agent_profile "$TEMP/result" effective
     loaded_rule edit '*' deny || fail "OpenCode did not load CodeSpec's edit deny"
     loaded_rule edit 'docs/plans/*' allow || fail "OpenCode did not load the planning-path exception"
     loaded_rule shell '*' deny || fail "OpenCode did not load CodeSpec's shell deny"

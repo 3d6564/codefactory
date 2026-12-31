@@ -14,6 +14,7 @@ permissions:
   - {action: read, resource: "*id_ed25519", effect: deny}
   - {action: glob, resource: "*", effect: allow}
   - {action: grep, resource: "*", effect: allow}
+  - {action: skill, resource: "codereview", effect: allow}
   - {action: question, resource: "*", effect: allow}
   - {action: shell, resource: "*", effect: ask}
   - {action: webfetch, resource: "*", effect: ask}
