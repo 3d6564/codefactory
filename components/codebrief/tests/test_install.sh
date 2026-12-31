@@ -153,7 +153,29 @@ if HOME="$TEMP_DIR/conflict-home" \
 fi
 
 if command -v opencode >/dev/null 2>&1; then
-    HOME="$TEMP_DIR/home" opencode --pure debug agent codebrief >/dev/null
+    # Verified with OpenCode v2.6.6 (#69). Avoid project and user configuration.
+    mkdir -p "$TEMP_DIR/runtime-project" "$TEMP_DIR/empty-home"
+    run_opencode() {
+        local runtime_home="$1"
+        shift
+        (
+            cd "$TEMP_DIR/runtime-project"
+            env -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR \
+                HOME="$runtime_home" XDG_CONFIG_HOME="$runtime_home/.config" \
+                XDG_DATA_HOME="$runtime_home/.local/share" XDG_CACHE_HOME="$runtime_home/.cache" \
+                XDG_STATE_HOME="$runtime_home/.local/state" \
+                opencode "$@"
+        )
+    }
+    run_opencode "$TEMP_DIR/empty-home" --version
+    agent_id='"id"[[:space:]]*:[[:space:]]*"codebrief"'
+    agents="$(run_opencode "$TEMP_DIR/empty-home" debug agents --standalone)"
+    if grep -qE "$agent_id" <<< "$agents"; then
+        fail "OpenCode found codebrief without an installed agent"
+    fi
+    agents="$(run_opencode "$TEMP_DIR/home" debug agents --standalone)"
+    grep -qE "$agent_id" <<< "$agents" \
+        || fail "OpenCode did not discover the installed codebrief agent"
 fi
 
 echo "Codebrief scaffold checks passed."
