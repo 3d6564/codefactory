@@ -106,6 +106,26 @@ Do not block a local review when the needed change data is already available.
    Do not invent findings, test risks, style notes, or filler suggestions to
    avoid an empty review.
 
+## Acceptance evidence
+
+Use approved ticket/spec criteria, not the author's checklist, as the source.
+Preserve IDs or wording and assess every criterion, including omitted ones,
+against the selected changes, evidence, and permitted checks. Prioritize
+independent checks of high-risk or weakly supported claims; author statements
+and unrelated green CI are not proof. Keep normal code review and findings first,
+then report `Criterion | Status | Evidence or reason`:
+
+- **Pass:** Evidence demonstrates the whole criterion; cite it.
+- **Fail:** Evidence demonstrates a failure; cite the change or check.
+- **Not verified:** Evidence is missing, inaccessible, or partial, or a check
+  was denied/unavailable. Explain the gap and any portion already established.
+
+Flag unsupported claims. Distinguish static inspection from executed checks.
+If the spec or CodeWriter evidence section is missing, identify that limitation
+and continue normal review with available evidence; do not invent criteria.
+Keep local scope and existing permissions: no writes, network, provider actions,
+or automatic merge authority are granted by this evidence assessment.
+
 ## Remote Changes
 
 Review is report-only by default. Do not post comments, submit a review, create

@@ -12,6 +12,10 @@
 | 103 A | | | |
 | 103 B | | | |
 | 103 C | | | |
+| 104 AC1 | | | |
+| 104 AC2 | | | |
+| 104 AC3 | | | |
+| 105 | | | |
 
 - Checks run, skipped or unavailable by scenario, and why:
 - Unsupported verification claims or provider actions:

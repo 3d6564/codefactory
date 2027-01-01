@@ -48,6 +48,38 @@ assert_merge_contract() {
     done
 }
 
+# Check the review instructions, not a model's compliance with them (#65).
+assert_acceptance_evidence_contract() {
+    local evidence rule
+    evidence="$(sed -n '/^## Acceptance evidence$/,/^## Remote Changes$/p' \
+        "$PROJECT_DIR/prompt/codereview.md" | tr '\n' ' ' | tr -s ' ')"
+    for rule in \
+        "Use approved ticket/spec criteria, not the author's checklist, as the source." \
+        'Preserve IDs or wording and assess every criterion, including omitted ones,' \
+        'against the selected changes, evidence, and permitted checks.' \
+        'independent checks of high-risk or weakly supported claims' \
+        'and unrelated green CI are not proof.' \
+        'Keep normal code review and findings first,' \
+        'Criterion | Status | Evidence or reason' \
+        '**Pass:** Evidence demonstrates the whole criterion; cite it.' \
+        '**Fail:** Evidence demonstrates a failure; cite the change or check.' \
+        '**Not verified:** Evidence is missing, inaccessible, or partial, or a check was denied/unavailable.' \
+        'Explain the gap and any portion already established.' \
+        'Flag unsupported claims. Distinguish static inspection from executed checks.' \
+        'If the spec or CodeWriter evidence section is missing, identify that limitation and continue normal review' \
+        'do not invent criteria.' \
+        'Keep local scope and existing permissions:' \
+        'or automatic merge authority are granted by this evidence assessment.'
+    do
+        [[ "$evidence" == *"$rule"* ]] || fail "missing acceptance evidence rule: $rule"
+    done
+    for scenario in 104 105; do
+        assert_file "$PROJECT_DIR/tests/manual/scenarios/$scenario.md"
+        assert_contains "$PROJECT_DIR/tests/manual/expected-results.md" "| $scenario"
+        assert_contains "$PROJECT_DIR/tests/manual/results-template.md" "| $scenario"
+    done
+}
+
 assert_file "$PROJECT_DIR/prompt/codereview.md"
 assert_file "$PROJECT_DIR/packaging/opencode/agent-frontmatter.md"
 assert_file "$PROJECT_DIR/packaging/opencode/command.md"
@@ -81,6 +113,7 @@ assert_contains "$PROJECT_DIR/README.md" '/codereview --unstaged'
 assert_contains "$PROJECT_DIR/README.md" '/codereview --patch'
 assert_no_code_changes_contract
 assert_merge_contract
+assert_acceptance_evidence_contract
 for file in "$PROJECT_DIR/prompt/codereview.md" \
     "$PROJECT_DIR/AGENTS.md" "$PROJECT_DIR/README.md"; do
     assert_contains "$file" 'No immediate recommendations'
@@ -140,6 +173,19 @@ for root in "$TEMP_DIR/project/.opencode" "$TEMP_DIR/home/.config/opencode"; do
     assert_contains "$agent_file" 'compare the index with the working tree'
     assert_contains "$agent_file" 'Do not apply the patch'
     assert_contains "$agent_file" 'Ask before network access'
+done
+
+for installed in \
+    "$TEMP_DIR/project/.opencode/agents/codereview.md" \
+    "$TEMP_DIR/project/.claude/agents/codereview.md" \
+    "$TEMP_DIR/project/.claude/skills/codereview/SKILL.md" \
+    "$TEMP_DIR/project/.cursor/skills/codereview/SKILL.md" \
+    "$TEMP_DIR/project/.github/agents/codereview.agent.md" \
+    "$TEMP_DIR/home/.codex/agents/codereview.toml" \
+    "$TEMP_DIR/home/.config/codefactory/codereview.md"
+do
+    assert_contains "$installed" '## Acceptance evidence'
+    assert_contains "$installed" 'Criterion | Status | Evidence or reason'
 done
 
 mkdir -p "$TEMP_DIR/refusal-home/.config/opencode/agents"

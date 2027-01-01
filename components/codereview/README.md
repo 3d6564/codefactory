@@ -95,6 +95,14 @@ finding Fixed, Not fixed, or Cannot check from current code and test evidence.
 It then previews only Fixed review comments and asks for approval before it
 resolves them.
 
+After findings, CodeReview assesses each approved ticket/spec criterion as
+Pass, Fail, or Not verified, with evidence or a reason. It checks criteria
+omitted from the author's checklist and distinguishes demonstrated failures
+from missing or partial evidence. Author claims and unrelated green CI are not
+proof. Reviews without a spec or CodeWriter evidence section still receive a
+normal review, with missing context identified. Existing local scope and
+permission limits apply.
+
 
 ## Standalone skill and agent formats
 
